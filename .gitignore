@@ -1,9 +1,32 @@
-node_modules
-dist
-dist-ssr
+node_modules/
+dist/
+dist-ssr/
+dist-*/
+build-clients/
 *.local
 .DS_Store
 
-# открытый plaintext данных не публикуем + код доступа
-public/data/sales.json
+# Локальные исходники и наборы клиентов
+src/rawData/
+client-data/
+clients/
+*.xlsx
+!examples/demo-data/*.xlsx
+
+# Пароли и локальная конфигурация
 scripts/access.pin
+.env
+.env.*
+!.env.example
+
+# Открытые и зашифрованные выгрузки (кроме синтетической демонстрации)
+**/sales.json
+**/sales.enc.json
+!examples/demo-data/sales.json
+!examples/demo-data/sales.enc.json
+!public/data/demo.sales.enc.json
+
+# Локальные отчёты аудита
+audit-reports/
+*.audit.json
+*.audit.log

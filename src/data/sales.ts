@@ -37,7 +37,7 @@ async function deriveKey(pin: string, saltB64: string): Promise<CryptoKey> {
 }
 
 async function fetchEncFile(): Promise<EncFile> {
-  const r = await fetch('data/sales.enc.json');
+  const r = await fetch('data/demo.sales.enc.json');
   if (!r.ok) throw new Error(`Не удалось загрузить данные (${r.status})`);
   return (await r.json()) as EncFile;
 }
