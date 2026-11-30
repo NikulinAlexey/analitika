@@ -4,6 +4,9 @@ dist-ssr
 *.local
 .DS_Store
 
-# открытый plaintext данных не публикуем + код доступа
+# открытый plaintext данных не публикуем + код доступа и внешние ключи
 public/data/sales.json
 scripts/access.pin
+.cache/
+.env
+.env.*

@@ -11,7 +11,10 @@ export interface SaleRecord {
   pt: string; // участник (аптека)
   q: number; // количество, шт
   s: number; // сумма продаж, руб
+  o: string | null; // ID объекта из objects.json
 }
+
+export type Period = 'all' | string;
 
 export interface SalesFile {
   meta: { from: string; to: string; rows: number };

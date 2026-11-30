@@ -76,44 +76,7 @@ body {
 // ---------- Каркас ----------
 .layout { display: flex; flex: 1; min-height: 0; position: relative; }
 .map-wrap { flex: 1; position: relative; transition: margin-right 0.25s ease; min-width: 0; }
-.map-container {
-  position: absolute; inset: 0;
-  overflow: hidden;
-  /* все жесты — свои (pointer events), браузер ничего не перехватывает */
-  touch-action: none;
-  cursor: grab;
-  &:active { cursor: grabbing; }
-  user-select: none;
-  -webkit-user-select: none;
-}
-.map-flex-center {
-  position: absolute; inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  pointer-events: none;
-}
-.map-flex-center .region-map {
-  pointer-events: auto;
-  flex: 0 0 auto;
-  will-change: transform;
-  transform-origin: 50% 50%;
-}
-.zoom-hint {
-  position: absolute; right: 14px; bottom: 12px; z-index: 500;
-  font-size: 11px; color: rgba(242,240,230,0.5);
-  background: rgba(23,63,77,0.6); border-radius: 8px; padding: 4px 8px;
-  pointer-events: none;
-}
 
-// ---------- Легенда ----------
-.legend {
-  position: absolute; left: 16px; bottom: 20px; z-index: 500;
-  background: rgba(255,255,255,0.92); backdrop-filter: blur(4px);
-  border: 1px solid $line; border-radius: 10px; padding: 10px 12px;
-  box-shadow: 0 4px 14px rgba(22,48,58,0.12);
-}
-.legend__title { font-size: 12px; font-weight: 650; color: $ink-soft; }
 .map-chips {
   position: absolute; left: 14px; top: 14px; z-index: 6;
   display: flex; gap: 8px;
@@ -125,14 +88,6 @@ body {
     &.is-on { background: #e9c46a; border-color: #e9c46a; color: $teal; }
   }
 }
-.legend--dark { background: rgba(23,63,77,0.85); border-color: rgba(242,240,230,0.25); }
-.legend--dark .legend__title { color: #f2f0e6; }
-.legend--dark .legend__scale { color: rgba(242,240,230,0.75); }
-.legend__bar {
-  height: 8px; border-radius: 4px; margin-top: 6px;
-  background: linear-gradient(90deg, rgb(203,222,198), rgb(154,176,104), rgb(204,142,42));
-}
-.legend__scale { display: flex; justify-content: space-between; font-size: 11px; color: $ink-soft; margin-top: 3px; }
 
 .panel-toggle {
   position: absolute; right: 16px; top: 16px; z-index: 700;
@@ -217,22 +172,42 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
 }
 .row-region { display: block; font-size: 11px; color: $ink-soft; margin-top: 1px; }
 
-// ---------- Локальная SVG-карта (тёмный «атласный» стиль) ----------
-.region-map {
-  display: block; background: #24424f;
+// ---------- Учреждения выбранного района ----------
+.facility-list {
+  margin: 12px 14px 0; border: 1px solid $line; border-radius: $radius;
+  background: #fff; overflow: hidden; flex: 0 0 auto;
 }
-.district-polygon {
-  cursor: pointer;
-  transition: opacity 0.15s ease;
-  &:hover { opacity: 1; }
-  &:focus { outline: none; }
-  &:focus-visible { outline: none; stroke: none; }
+.facility-list__head { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 12px; border-bottom: 1px solid $line; }
+.facility-list__head h3 { margin: 0; font-size: 13px; }
+.facility-list__head span { color: $ink-soft; font-size: 11px; white-space: nowrap; }
+.facility-list__scroll { max-height: 216px; overflow: auto; overscroll-behavior: contain; }
+.facility-list__empty { margin: 0; padding: 16px 12px; color: $ink-soft; font-size: 12px; }
+.facility-row {
+  width: 100%; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 9px;
+  align-items: center; padding: 9px 12px; border: 0; border-bottom: 1px solid $line;
+  background: transparent; color: $ink; text-align: left; cursor: pointer;
+  &:last-child { border-bottom: 0; }
+  &:hover { background: rgba(169,176,104,0.1); }
+  &.is-selected { background: rgba(204,142,42,0.14); }
+  &:focus-visible { outline: 2px solid $teal; outline-offset: -2px; }
 }
-.district-label { user-select: none; pointer-events: none; }
-.map-object { pointer-events: none; }
-.obj { stroke: rgba(242,240,230,0.9); stroke-width: 1.2; filter: drop-shadow(0 1px 2px rgba(0,0,0,0.45)); }
-.obj--pharmacy { fill: #5cb88a; }
-.obj--clinic { fill: #d98a63; }
+.facility-row__icon { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; color: #fff; font-size: 18px; line-height: 1; }
+.facility-row__icon--pharmacy { background: #3f9c70; }
+.facility-row__icon--clinic { background: #c87550; border-radius: 6px; }
+.facility-row__text { min-width: 0; display: flex; flex-direction: column; }
+.facility-row__text strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12.5px; }
+.facility-row__text span { color: $ink-soft; font-size: 11px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.facility-row__type { color: $ink-soft; font-size: 10px; white-space: nowrap; }
+
+.map-tooltip {
+  position: absolute; z-index: 650; transform: translate(-50%, -100%); pointer-events: none;
+  width: max-content; max-width: 280px; padding: 10px 12px; border-radius: 10px;
+  background: rgba(243,241,232,0.98); color: $ink; border: 1px solid $line;
+  box-shadow: 0 8px 24px rgba(22,48,58,0.22); display: flex; flex-direction: column; gap: 2px;
+  font-size: 11px; overflow-wrap: anywhere;
+}
+.map-tooltip strong { font-size: 13px; }
+.map-tooltip span { color: $ink-soft; }
 
 // ---------- Мобильная адаптация ----------
 @media (max-width: 1023px) {
@@ -241,7 +216,6 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
   .field { flex: 1; min-width: 150px; }
   .chip { flex: 1; }
   .panel { width: 100%; }
-  .legend { left: 12px; bottom: 14px; padding: 8px 10px; }
   .district-card__grid { grid-template-columns: 1fr 1fr; }
 }
 @media (max-width: 480px) {
@@ -313,9 +287,6 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
 .bar-row__fill { height: 100%; border-radius: 4px; min-width: 2px; }
 .bar-row__value { font-size: 12.5px; text-align: right; font-variant-numeric: tabular-nums; color: $ink-soft; }
 
-.table-block--data { margin-top: 16px; flex: none; }
-.table-block--data .table-scroll { max-height: 480px; }
-
 @media (max-width: 1279px) {
   .charts-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -363,4 +334,196 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
   0%, 100% { transform: translateX(0); }
   25% { transform: translateX(-5px); }
   75% { transform: translateX(5px); }
+}
+
+
+// ---------- Карточка аптеки / поликлиники ----------
+.facility-dialog {
+  display: flex; flex-direction: column; gap: 0; width: min(620px, calc(100% - 32px));
+  max-width: 620px; max-height: 85dvh; padding: 0; overflow: hidden;
+  border: 1px solid $line; border-radius: 18px; background: $paper; color: $ink;
+  box-shadow: 0 24px 70px rgba(22,48,58,0.3);
+}
+.facility-drawer {
+  height: 88dvh; max-height: 88dvh; padding: 0; overflow: hidden;
+  border-top: 1px solid $line; border-radius: 20px 20px 0 0;
+  background: $paper; color: $ink; box-shadow: 0 -18px 50px rgba(22,48,58,0.2);
+}
+.facility-details { display: flex; flex: 1; flex-direction: column; min-height: 0; }
+.facility-details__header {
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+  flex: none; padding: 18px 20px 16px; border-bottom: 1px solid $line; background: rgba(255,255,255,0.64);
+}
+.facility-details__heading { min-width: 0; }
+.facility-details__heading h2 { margin: 7px 0 2px; font-size: 23px; line-height: 1.2; overflow-wrap: anywhere; }
+.facility-details__badge { display: inline-flex; padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 700; }
+.facility-details__badge--pharmacy { background: rgba(92,184,138,0.18); color: #236246; }
+.facility-details__badge--clinic { background: rgba(217,138,99,0.2); color: #8a482c; }
+.facility-details__legal { margin: 4px 0 8px; color: $ink-soft; font-size: 12px; overflow-wrap: anywhere; }
+.facility-details__address { display: flex; align-items: flex-start; gap: 7px; margin-top: 10px; font-size: 13px; }
+.facility-details__address svg { flex: none; margin-top: 2px; color: $teal; }
+.facility-details__district { display: block; margin: 3px 0 0 23px; color: $ink-soft; font-size: 12px; }
+.facility-details__close {
+  flex: none; width: 40px; height: 40px; display: grid; place-items: center;
+  border: 0; border-radius: 10px; background: transparent; color: $ink-soft; cursor: pointer;
+  &:hover { background: $paper-2; color: $ink; }
+  &:focus-visible { outline: 2px solid $teal; outline-offset: 1px; }
+}
+.facility-details__body {
+  flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain;
+  padding: 18px 20px max(22px, env(safe-area-inset-bottom));
+}
+.facility-details__notice {
+  margin-bottom: 16px; padding: 10px 12px; border: 1px solid rgba(204,142,42,0.35);
+  border-radius: 10px; background: rgba(233,196,106,0.16); color: #6f531c; font-size: 12px;
+}
+.facility-period { display: flex; align-items: center; justify-content: space-between; gap: 14px; }
+.facility-period > label { flex: none; color: $ink-soft; font-size: 12px; font-weight: 650; }
+.facility-period__trigger { width: 100%; min-height: 42px; border-color: $line; background: #fff; color: $ink; }
+.facility-period .select-trigger { width: 100%; }
+.facility-period [data-slot="select-trigger"] { width: min(250px, 65%); }
+.facility-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 18px; }
+.facility-metric { min-width: 0; padding: 13px 14px; border: 1px solid $line; border-radius: 12px; background: #fff; }
+.facility-metric strong { display: block; font-size: 19px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.facility-metric span { display: block; margin-top: 2px; color: $ink-soft; font-size: 11px; }
+.facility-products { margin-top: 20px; }
+.facility-products__head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 9px; }
+.facility-products__head h3 { margin: 0; font-size: 14px; }
+.facility-products__head span { color: $ink-soft; font-size: 11px; text-align: right; }
+.facility-products__scroll { overflow-x: auto; border: 1px solid $line; border-radius: 12px; background: #fff; }
+.facility-products table { min-width: 460px; }
+.facility-products thead th { background: $paper-2; }
+.facility-products td { vertical-align: middle; }
+.facility-products__empty { margin: 0; padding: 24px 16px; border: 1px solid $line; border-radius: 12px; background: #fff; color: $ink-soft; text-align: center; }
+.facility-details__empty {
+  display: flex; flex-direction: column; align-items: center; margin-top: 18px;
+  padding: 32px 20px; border: 1px solid $line; border-radius: 14px; background: rgba(255,255,255,0.68); text-align: center;
+  > svg { color: $ink-soft; }
+  h3 { margin: 12px 0 5px; font-size: 16px; }
+  p { max-width: 400px; margin: 0; color: $ink-soft; font-size: 13px; }
+}
+
+@media (max-width: 767px) {
+  .facility-details__header { padding: 14px 16px 13px; }
+  .facility-details__heading h2 { font-size: 20px; }
+  .facility-details__body { padding: 16px 14px max(20px, env(safe-area-inset-bottom)); }
+  .facility-metric { padding: 11px 10px; }
+  .facility-metric strong { font-size: 16px; }
+  .facility-products table { min-width: 430px; }
+}
+
+@media (max-width: 420px) {
+  .facility-period { align-items: stretch; flex-direction: column; gap: 6px; }
+  .facility-period [data-slot="select-trigger"] { width: 100%; }
+  .facility-products__head { align-items: flex-start; flex-direction: column; gap: 2px; }
+  .facility-products__head span { text-align: left; }
+}
+
+
+.load-error {
+  display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px 16px;
+  background: #f8e0d7; color: #7b3525; font-size: 13px;
+  button { min-height: 32px; padding: 0 12px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
+}
+.map-loading { position: absolute; inset: 0; display: grid; place-items: center; background: $teal; color: $paper; }
+
+
+[data-slot="dialog-overlay"],
+[data-slot="drawer-overlay"] { z-index: 1000; }
+.facility-dialog,
+.facility-drawer { z-index: 1001; }
+
+
+// ---------- MapGL ----------
+.mapgl-wrap { position: absolute; inset: 0; overflow: hidden; background: #e5e3d9; }
+.mapgl-container { position: absolute; inset: 0; outline: none; }
+.mapgl-container:focus-visible { outline: 3px solid #e9c46a; outline-offset: -3px; }
+.mapgl-facility {
+  position: relative; width: 44px; height: 44px; display: grid; place-items: center;
+  padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
+  touch-action: manipulation;
+  span {
+    width: 18px; height: 18px; display: grid; place-items: center;
+    border: 1.5px solid #fff; border-radius: 50%; color: #fff;
+    font-size: 16px; font-weight: 700; line-height: 1;
+    filter: drop-shadow(0 2px 3px rgba(22,48,58,0.4)); transition: transform 0.15s ease;
+  }
+  &:hover span { transform: scale(1.2); }
+  &:focus-visible { outline: 3px solid #e9c46a; outline-offset: -5px; }
+  &.is-selected span { transform: scale(1.35); outline: 3px solid #e9c46a; outline-offset: 3px; }
+}
+.mapgl-facility--pharmacy span { background: #3f9c70; }
+.mapgl-facility--clinic span { background: #c87550; border-radius: 5px; }
+.mapgl-cluster {
+  width: 44px; height: 44px; display: grid; place-items: center; padding: 0;
+  border: 3px solid rgba(255,255,255,0.85); border-radius: 50%;
+  background: #e9c46a; color: #173f4d; font-size: 13px; font-weight: 800;
+  box-shadow: 0 2px 9px rgba(22,48,58,0.35); cursor: pointer; touch-action: manipulation;
+  &:hover { background: #f2d68b; }
+  &:focus-visible { outline: 3px solid #173f4d; outline-offset: 2px; }
+}
+.map-status {
+  position: absolute; inset: 0; z-index: 20; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; padding: 24px; background: $paper;
+  color: $ink; text-align: center;
+  > svg { color: $teal; margin-bottom: 12px; }
+  strong { font-size: 18px; }
+  p { max-width: 360px; margin: 7px 0 0; color: $ink-soft; font-size: 13px; }
+  button {
+    min-height: 40px; margin-top: 18px; padding: 0 18px; border: 0; border-radius: 10px;
+    background: $teal; color: $paper; font-weight: 650; cursor: pointer;
+    &:focus-visible { outline: 2px solid $amber; outline-offset: 2px; }
+  }
+}
+.map-status__spin { animation: mapgl-spin 1s linear infinite; }
+@keyframes mapgl-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .map-status__spin { animation: none; }
+  .mapgl-facility span { transition: none; }
+}
+
+
+// ---------- Компактная мобильная шапка ----------
+.topbar__period-icon,
+.topbar__menu-trigger { display: none; }
+.mobile-menu { min-width: 220px; background: $paper; color: $ink; border-color: $line; }
+
+@media (max-width: 767px) {
+  .topbar {
+    height: 52px; min-height: 52px; flex-wrap: nowrap; gap: 6px;
+    padding: 6px 8px; overflow: visible;
+  }
+  .topbar__brand { flex: 0 0 auto; }
+  .topbar__brand > div { display: none; }
+  .topbar__logo svg { width: 24px; height: 24px; }
+  .topbar__controls {
+    flex: 1; width: auto; min-width: 0; flex-wrap: nowrap; align-items: center;
+    justify-content: space-between; gap: 6px;
+  }
+  .tabs { flex: 0 0 auto; gap: 2px; padding: 2px; border-radius: 9px; }
+  .tab { min-height: 32px; padding: 0 7px; border-radius: 7px; font-size: 12px; white-space: nowrap; }
+  .topbar__period {
+    position: relative; flex: 0 1 96px; min-width: 76px; max-width: 104px;
+    display: block; font-size: 12px;
+  }
+  .topbar__period > span { display: none; }
+  .topbar__period-icon {
+    display: block; position: absolute; left: 8px; top: 50%; z-index: 1;
+    transform: translateY(-50%); pointer-events: none; color: #e9c46a;
+  }
+  .topbar__period .field__select {
+    width: 100%; min-width: 0; min-height: 34px; height: 34px;
+    padding: 0 21px 0 27px; border-radius: 9px; font-size: 12px;
+    background-position: right 7px center;
+  }
+  .topbar__logout { display: none; }
+  .topbar__menu-trigger {
+    flex: none; width: 40px; height: 40px; display: grid; place-items: center;
+    padding: 0; border: 1px solid rgba(242,240,230,0.3); border-radius: 10px;
+    background: transparent; color: #f2f0e6; cursor: pointer;
+    &:hover { background: rgba(255,255,255,0.1); }
+    &:focus-visible { outline: 2px solid #e9c46a; outline-offset: 2px; }
+  }
+  .map-chips { display: none; }
+  .load-error { flex-wrap: wrap; gap: 6px; font-size: 11px; }
 }

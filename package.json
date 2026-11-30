@@ -10,9 +10,13 @@
     "lint": "eslint .",
     "preview": "vite preview",
     "convert": "node scripts/convert.mjs && node scripts/audit.mjs",
-    "audit": "node scripts/audit.mjs"
+    "audit": "node scripts/audit.mjs",
+    "facilities:import": "node scripts/import-facilities.mjs",
+    "districts:import": "node scripts/import-districts.mjs"
   },
   "dependencies": {
+    "@2gis/mapgl": "^1.81.0",
+    "@2gis/mapgl-clusterer": "^2.5.2",
     "@hookform/resolvers": "^5.2.2",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",

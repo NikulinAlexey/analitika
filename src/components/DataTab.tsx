@@ -126,16 +126,6 @@ export default function DataTab({ records, month }: Props) {
     [filtered],
   );
 
-  const participants = useMemo(() => {
-    const m = new Map<string, { name: string; net: string; city: string; sub: string; q: number; s: number }>();
-    for (const r of filtered) {
-      const cur = m.get(r.pt) ?? { name: r.pt, net: r.n, city: r.ct ?? '—', sub: r.sub, q: 0, s: 0 };
-      cur.q += r.q; cur.s += r.s;
-      m.set(r.pt, cur);
-    }
-    return [...m.values()].sort((a, b) => b.s - a.s);
-  }, [filtered]);
-
   return (
     <div className="data-tab">
       <div className="data-tab__filters">
@@ -167,28 +157,6 @@ export default function DataTab({ records, month }: Props) {
         <Bars title="Продажи по районам СПб, шт." items={byDistrictQty} color="#cc8e2a" />
       </div>
 
-      <div className="table-block table-block--data">
-        <h3>Участники продаж{filtered.length !== records.length ? ` · отфильтровано ${filtered.length} из ${records.length}` : ''}</h3>
-        <div className="table-scroll">
-          <table>
-            <thead>
-              <tr><th>Участник</th><th>Сеть</th><th>Город</th><th>Субъект</th><th className="num">Шт</th><th className="num">Сумма, ₽</th></tr>
-            </thead>
-            <tbody>
-              {participants.map((p) => (
-                <tr key={p.name}>
-                  <td>{p.name}</td>
-                  <td>{p.net}</td>
-                  <td>{p.city}</td>
-                  <td>{p.sub}</td>
-                  <td className="num">{fmtInt.format(p.q)}</td>
-                  <td className="num">{fmtInt.format(p.s)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </div>
     </div>
   );
 }

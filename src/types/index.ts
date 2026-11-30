@@ -1,27 +1,46 @@
-export interface MapDistrict {
+import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson';
+
+export interface DistrictProperties {
   name: string;
-  region: string;
-  paths: string[];
-  label: [number, number];
+  region: 'spb' | 'lo';
+  center: [number, number];
 }
 
-export interface MapData {
-  viewBox: [number, number, number, number];
-  water: string[];
-  cityBorder: string;
-  districts: MapDistrict[];    // Санкт-Петербург
-  loDistricts: MapDistrict[];  // Ленинградская область (схематично)
-}
+export type DistrictFeature = Feature<Polygon | MultiPolygon, DistrictProperties>;
+export type DistrictsData = FeatureCollection<Polygon | MultiPolygon, DistrictProperties>;
 
-export interface MapObject {
+export type FacilityType = 'pharmacy' | 'clinic';
+export type FacilityRegion = 'spb' | 'lo';
+
+export interface Facility {
+  id: string;
+  type: FacilityType;
+  region: FacilityRegion;
   name: string;
-  type: 'pharmacy' | 'clinic';
+  legalName?: string;
+  address: string;
   district: string;
   lon: number;
   lat: number;
-  x: number; // позиция на SVG-карте
-  y: number;
-  sales?: number;
+  source: '2gis' | 'manual';
+  sourceId?: string;
+  coordinateStatus: 'address' | 'manual' | 'legacy';
+  matchKey?: string;
+}
+
+export interface FacilityProductSales {
+  name: string;
+  packs: number;
+  amount: number;
+  share: number;
+}
+
+export interface FacilityAnalytics {
+  hasLinkedSales: boolean;
+  packs: number;
+  amount: number;
+  activeMonths: number;
+  products: FacilityProductSales[];
 }
 
 export interface DistrictStats {
@@ -31,6 +50,6 @@ export interface DistrictStats {
   amount: number;
   clinics: number;
   pharmacies: number;
-  share: number; // доля в продажах региона, %
+  share: number;
   rank: number;
 }
