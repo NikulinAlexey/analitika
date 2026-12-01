@@ -44,12 +44,16 @@ export function createClient(apiKey, options = {}) {
     const response = await fetchImpl(url, { headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error(`2GIS ${endpoint}: HTTP ${response.status}`);
     const payload = await response.json();
-    if (payload.meta?.code && payload.meta.code !== 200) {
+    const notFound = payload.meta?.error?.message === 'Results not found';
+    if (!notFound && payload.meta?.code && payload.meta.code !== 200) {
       throw new Error(`2GIS ${endpoint}: ${payload.meta.error?.message ?? `API code ${payload.meta.code}`}`);
     }
-    fs.writeFileSync(cachePath, JSON.stringify(payload));
+    const normalized = notFound
+      ? { ...payload, result: { ...(payload.result ?? {}), items: [], total: 0 } }
+      : payload;
+    fs.writeFileSync(cachePath, JSON.stringify(normalized));
     await sleep(options.delayMs ?? 150);
-    return payload;
+    return normalized;
   };
 }
 

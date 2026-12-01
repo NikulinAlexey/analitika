@@ -1,6 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
+  createClient,
   fetchDistrictCategory,
   importFacilityRegistry,
   resolveRubric,
@@ -20,6 +24,22 @@ const branch = (id, name, address) => ({
   name_ex: { short_name: name },
   full_address_name: address,
   point: { lon: 30.5, lat: 59.5 },
+});
+
+test('пустой ответ Results not found преобразуется в пустую страницу', async () => {
+  const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dgis-client-'));
+  const request = createClient('test-key', {
+    cacheDir,
+    delayMs: 0,
+    fetchImpl: async () => ({
+      ok: true,
+      json: async () => ({ meta: { code: 404, error: { message: 'Results not found' } } }),
+    }),
+  });
+  const payload = await request('/3.0/items', { page: '1' });
+  assert.deepEqual(payload.result.items, []);
+  assert.equal(payload.result.total, 0);
+  fs.rmSync(cacheDir, { recursive: true, force: true });
 });
 
 test('mock-импорт получает обе рубрики и строит стабильные ID от sourceId', async () => {
