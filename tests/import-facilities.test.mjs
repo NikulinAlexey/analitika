@@ -1,0 +1,104 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  fetchDistrictCategory,
+  importFacilityRegistry,
+} from '../scripts/import-facilities.mjs';
+import { facilityIdFromSource } from '../scripts/lib/facility-registry.mjs';
+
+const feature = {
+  properties: { name: 'Центральный', region: 'spb' },
+  geometry: { type: 'Polygon', coordinates: [[[30, 59], [31, 59], [31, 60], [30, 60], [30, 59]]] },
+};
+const districts = { type: 'FeatureCollection', features: [feature] };
+const response = (items, total = items.length) => ({ meta: { code: 200 }, result: { items, total } });
+const branch = (id, name, address) => ({
+  id,
+  type: 'branch',
+  name,
+  name_ex: { short_name: name },
+  full_address_name: address,
+  point: { lon: 30.5, lat: 59.5 },
+});
+
+test('mock-импорт получает обе рубрики и строит стабильные ID от sourceId', async () => {
+  const calls = [];
+  const request = async (endpoint, parameters) => {
+    calls.push({ endpoint, parameters });
+    if (endpoint === '/3.0/items/geocode') {
+      return response([{
+        id: 'district-1', name: 'Центральный район', type: 'district', region_id: '38', point: { lon: 30.5, lat: 59.5 },
+      }]);
+    }
+    if (endpoint === '/2.0/catalog/rubric/search') {
+      return response([{ id: parameters.q === 'аптеки' ? 'rubric-ph' : 'rubric-cl', name: parameters.q }]);
+    }
+    if (endpoint === '/3.0/items' && parameters.rubric_id === 'rubric-ph') {
+      return response([branch('ph-1', 'Ригла', 'Санкт-Петербург, Невский проспект, 1')]);
+    }
+    if (endpoint === '/3.0/items' && parameters.rubric_id === 'rubric-cl') {
+      return response([branch('cl-1', 'Поликлиника №1', 'Санкт-Петербург, Садовая улица, 2')]);
+    }
+    throw new Error(`Неожиданный запрос: ${endpoint}`);
+  };
+  const imported = await importFacilityRegistry(request, districts, { log: () => {} });
+  assert.equal(imported.facilities.length, 2);
+  assert.deepEqual(new Set(imported.facilities.map((item) => item.type)), new Set(['pharmacy', 'clinic']));
+  assert.equal(imported.facilities.find((item) => item.sourceId === 'ph-1').id, facilityIdFromSource('pharmacy', 'ph-1'));
+  assert.equal(imported.coverage[0].districtId, 'district-1');
+  assert.ok(calls.filter((call) => call.endpoint === '/3.0/items').every((call) => (
+    call.parameters.district_id === 'district-1' && call.parameters.region_id === '38'
+  )));
+});
+
+test('импорт читает все страницы, а не только первые 50 объектов', async () => {
+  const pages = [];
+  const items = Array.from({ length: 51 }, (_, index) => branch(`ph-${index}`, `Аптека ${index}`, `Адрес ${index}`));
+  const request = async (_endpoint, parameters) => {
+    pages.push(Number(parameters.page));
+    const start = (Number(parameters.page) - 1) * 50;
+    return response(items.slice(start, start + 50), items.length);
+  };
+  const imported = await fetchDistrictCategory(
+    feature,
+    { districtId: 'district-1', regionId: '38' },
+    { id: 'rubric-ph', name: 'аптеки' },
+    'pharmacy',
+    request,
+    { log: () => {}, districts },
+  );
+  assert.equal(imported.facilities.length, 51);
+  assert.deepEqual(pages, [1, 2]);
+});
+
+test('повторяющаяся страница не выдаётся за полный импорт', async () => {
+  const request = async () => response([branch('same', 'Ригла', 'Адрес')], 100);
+  await assert.rejects(
+    fetchDistrictCategory(
+      feature,
+      { districtId: 'district-1', regionId: '38' },
+      { id: 'rubric-ph', name: 'аптеки' },
+      'pharmacy',
+      request,
+      { log: () => {}, districts },
+    ),
+    /неполная или повторяющаяся пагинация/,
+  );
+});
+
+test('точка вне согласованных районов не попадает в справочник', async () => {
+  const request = async () => response([{
+    ...branch('outside', 'Аптека', 'Вне района'),
+    point: { lon: 32, lat: 61 },
+  }]);
+  const imported = await fetchDistrictCategory(
+    feature,
+    { districtId: 'district-1', regionId: '38' },
+    { id: 'rubric-ph', name: 'аптеки' },
+    'pharmacy',
+    request,
+    { log: () => {}, districts },
+  );
+  assert.equal(imported.facilities.length, 0);
+  assert.equal(imported.outside, 1);
+});

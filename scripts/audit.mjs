@@ -11,7 +11,13 @@ import {
   readSalesFiles,
   selectTakenRecords,
 } from './lib/sales-source.mjs';
-import { buildFacilityIndex, linkSale, readFacilities } from './lib/facility-registry.mjs';
+import {
+  buildFacilityIndex,
+  linkSale,
+  readFacilities,
+  readManualLinks,
+} from './lib/facility-registry.mjs';
+import { matchFacilitiesToSales } from './lib/facility-matching.mjs';
 import { pointInGeometry } from './lib/district-geo.mjs';
 import { DISTRICTS_PATH } from './lib/sales-source.mjs';
 
@@ -117,56 +123,54 @@ function main() {
   console.log(`\nИтого: ${rawTotal.rows}↔${siteTotal.rows} строк, ${rawTotal.q}↔${siteTotal.q} шт, ${rawTotal.s}↔${siteTotal.s} ₽`);
 
   const facilities = readFacilities();
-  const importedRegistry = facilities.some((facility) => facility.matchKey);
-  console.log('\n6) Справочник объектов:');
+  const importedRegistry = facilities.some((facility) => facility.id && facility.sourceId);
+  console.log('\n6) Справочник объектов 2GIS:');
   if (!importedRegistry) {
     console.log('  [WAIT] Справочник старого формата. Для полной проверки выполните npm run facilities:import.');
   } else {
     const districts = JSON.parse(fs.readFileSync(DISTRICTS_PATH, 'utf8'));
-    const spbDistricts = districts.features.filter((feature) => feature.properties.region === 'spb');
-    const districtNames = new Set(spbDistricts.map((feature) => feature.properties.name));
+    const districtNames = new Set(districts.features.map((feature) => feature.properties.name));
     const ids = facilities.map((facility) => facility.id);
+    const sourceIds = facilities.map((facility) => facility.sourceId);
     check('Уникальные ID', new Set(ids).size === ids.length, `${new Set(ids).size} из ${ids.length}`);
+    check('Уникальные sourceId', new Set(sourceIds).size === sourceIds.length, `${new Set(sourceIds).size} из ${sourceIds.length}`);
     check('Нет статических агрегатов sales', facilities.every((facility) => !('sales' in facility)));
-    const spbFacilities = facilities.filter((facility) => facility.region === 'spb');
+    check('Все объекты получены из 2GIS', facilities.every((facility) => facility.source === '2gis'));
     check(
-      'У всех СПб-объектов есть адрес, район и координаты',
-      spbFacilities.every((facility) => facility.address
+      'У всех объектов есть адресное поле, район и координаты',
+      facilities.every((facility) => typeof facility.address === 'string'
         && districtNames.has(facility.district)
         && Number.isFinite(facility.lon) && Number.isFinite(facility.lat)),
-      `объектов: ${spbFacilities.length}`,
+      `объектов: ${facilities.length}`,
     );
     check(
-      'Координаты в допустимом регионе',
-      spbFacilities.every((facility) => facility.lon >= 28 && facility.lon <= 32
-        && facility.lat >= 59 && facility.lat <= 61),
+      'Все районы СПб и ЛО представлены в справочнике',
+      [...districtNames].every((district) => facilities.some((facility) => facility.district === district)),
     );
-    check(
-      'Все 18 районов представлены в справочнике',
-      [...districtNames].every((district) => spbFacilities.some((facility) => facility.district === district)),
-    );
-    const districtShapes = new Map(spbDistricts.map((feature) => [feature.properties.name, feature.geometry]));
-    const misplaced = spbFacilities.filter((facility) => {
+    const districtShapes = new Map(districts.features.map((feature) => [feature.properties.name, feature.geometry]));
+    const misplaced = facilities.filter((facility) => {
       const shape = districtShapes.get(facility.district);
       return !shape || !pointInGeometry([facility.lon, facility.lat], shape);
     });
     check('Каждая точка находится внутри полигона своего района', misplaced.length === 0, `ошибок: ${misplaced.length}`);
 
-    const facilityIndex = buildFacilityIndex(facilities);
-    const expectedUnresolved = taken.filter((record) => record.sub === 'Санкт-Петербург' && !linkSale(record, facilityIndex));
-    check(
-      'Все уникальные СПб-адреса исходников связаны однозначно',
-      expectedUnresolved.length === 0,
-      `несвязанных строк: ${expectedUnresolved.length}`,
+    const matched = matchFacilitiesToSales(taken, facilities, { manualLinks: readManualLinks(), districts });
+    const facilityIndex = buildFacilityIndex(matched.facilities);
+    const duplicateKeys = [...facilityIndex.byMatchKey.values()].filter((matches) => matches.length > 1);
+    check('Каждый Excel-ключ ведёт не более чем к одному объекту', duplicateKeys.length === 0, `конфликтов: ${duplicateKeys.length}`);
+    const expectedLinked = taken.filter((record) => linkSale(record, facilityIndex)).length;
+    const actualLinked = records.filter((record) => record.o).length;
+    check('Связанные строки соответствуют текущему сопоставлению', expectedLinked === actualLinked, `${expectedLinked} ↔ ${actualLinked}`);
+    const invalidLinks = records.filter((record) => record.o && !facilityIndex.byId.has(record.o));
+    check('Каждый objectId на сайте существует в справочнике', invalidLinks.length === 0, `строк: ${invalidLinks.length}`);
+    const wrongDistrict = records.filter((record) => (
+      record.o && record.dst !== facilityIndex.byId.get(record.o)?.district
+    ));
+    check('Район связанной продажи соответствует справочнику', wrongDistrict.length === 0, `строк: ${wrongDistrict.length}`);
+    console.log(
+      `  [INFO] Несвязанные строки сохранены: ${records.filter((record) => !record.o).length}; `
+      + `спорные участники: ${matched.report.summary.ambiguous}; без совпадения: ${matched.report.summary.unmatched}.`,
     );
-    const unresolvedSite = records.filter((record) => record.sub === 'Санкт-Петербург'
-      && (!record.o || !facilityIndex.byId.has(record.o)));
-    check('Все СПб-записи сайта имеют существующий objectId', unresolvedSite.length === 0, `строк: ${unresolvedSite.length}`);
-    const wrongDistrict = records.filter((record) => {
-      if (!record.o) return false;
-      return record.dst !== facilityIndex.byId.get(record.o)?.district;
-    });
-    check('Район продажи соответствует справочнику объекта', wrongDistrict.length === 0, `строк: ${wrongDistrict.length}`);
   }
 
   if (failed) {

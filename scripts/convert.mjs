@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 /**
  * Excel -> public/data/sales.enc.json.
- * Общий parser: scripts/lib/sales-source.mjs. Адреса, ИНН и коды аптек используются
- * для связи с objects.json, но в каждой строке продаж сохраняется только objectId.
+ * 2GIS задаёт справочник объектов; Excel добавляет только связи продаж.
+ * Несвязанные строки сохраняются с o=null и участвуют в общей аналитике.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { pathToFileURL } from 'node:url';
 import {
+  DISTRICTS_PATH,
   ENC_PATH,
   OBJECTS_PATH,
   RAW_DIR,
@@ -18,12 +20,37 @@ import {
   readSalesFiles,
   selectTakenRecords,
 } from './lib/sales-source.mjs';
-import { buildFacilityIndex, linkSale, readFacilities } from './lib/facility-registry.mjs';
+import {
+  buildFacilityIndex,
+  linkSale,
+  readFacilities,
+  readManualLinks,
+} from './lib/facility-registry.mjs';
+import { matchFacilitiesToSales, writeFacilityMatchReport } from './lib/facility-matching.mjs';
 
 const OUT_PLAIN_PATH = path.join(ROOT, 'public', 'data', 'sales.json');
 const PBKDF2_ITERATIONS = 100000;
 
-function main() {
+export function toPublicSaleRecord(record, facilityIndex) {
+  const facility = linkSale(record, facilityIndex);
+  return {
+    d: record.d,
+    m: record.m,
+    a: record.a,
+    sub: record.sub,
+    ct: record.ct,
+    dst: facility?.district ?? record.dst,
+    ch: record.ch,
+    p: record.p,
+    n: record.n,
+    pt: record.pt,
+    q: record.q,
+    s: record.s,
+    o: facility?.id ?? null,
+  };
+}
+
+export function main() {
   const parsed = readSalesFiles();
   console.log(`Файлов в ${path.relative(ROOT, RAW_DIR)}: ${parsed.length}`);
   for (const file of parsed) {
@@ -34,9 +61,18 @@ function main() {
 
   const { personalAgents, taken } = selectTakenRecords(parsed);
   const facilities = readFacilities();
-  const facilityIndex = buildFacilityIndex(facilities);
-  const importedRegistry = facilities.some((facility) => facility.matchKey);
-  const unresolved = new Map();
+  const importedRegistry = facilities.some((facility) => facility.id && facility.sourceId);
+  let facilityIndex = buildFacilityIndex(facilities);
+  let matchReport = null;
+
+  if (importedRegistry) {
+    const districts = JSON.parse(fs.readFileSync(DISTRICTS_PATH, 'utf8'));
+    const matched = matchFacilitiesToSales(taken, facilities, { manualLinks: readManualLinks(), districts });
+    facilityIndex = buildFacilityIndex(matched.facilities);
+    matchReport = matched.report;
+    const paths = writeFacilityMatchReport(matchReport);
+    console.log(`\nОтчёт сопоставления: ${path.relative(ROOT, paths.markdownPath)}`);
+  }
 
   const aggregateFiles = parsed.filter((file) => file.agents.size > 1);
   if (aggregateFiles.length && personalAgents.size) {
@@ -62,27 +98,7 @@ function main() {
     }
   }
 
-  const records = taken.map((record) => {
-    const facility = linkSale(record, facilityIndex);
-    if (record.sub === 'Санкт-Петербург' && !facility) {
-      unresolved.set(`${record.pt}|${record.address}`, { name: record.pt, address: record.address });
-    }
-    return {
-      d: record.d,
-      m: record.m,
-      a: record.a,
-      sub: record.sub,
-      ct: record.ct,
-      dst: facility?.district ?? record.dst,
-      ch: record.ch,
-      p: record.p,
-      n: record.n,
-      pt: record.pt,
-      q: record.q,
-      s: record.s,
-      o: facility?.id ?? null,
-    };
-  });
+  const records = taken.map((record) => toPublicSaleRecord(record, facilityIndex));
 
   console.log('\nЗаписей в итоговом наборе:');
   const totals = new Map();
@@ -97,11 +113,14 @@ function main() {
     console.log(`  ${agent}: ${total.rows} строк / ${total.q} шт / ${total.s} ₽`);
   }
 
-  if (importedRegistry && unresolved.size) {
-    console.warn(`\nНе связано с объектами СПб: ${unresolved.size} уникальных название+адрес.`);
-    for (const item of [...unresolved.values()].slice(0, 10)) console.warn(`  ! ${item.name} — ${item.address}`);
-    console.warn('Запустите npm run facilities:import и добавьте спорные совпадения в facilities.manual.json.');
-  } else if (!importedRegistry) {
+  if (matchReport) {
+    console.log(
+      `\nСопоставление Excel ↔ 2GIS: автоматически ${matchReport.summary.auto}, вручную ${matchReport.summary.manual}, `
+      + `спорных ${matchReport.summary.ambiguous}, без совпадения ${matchReport.summary.unmatched}.`,
+    );
+    console.log(`Несвязанные строки сохранены в общем наборе: ${matchReport.summary.unmatchedRecords}.`);
+    console.log('Для подтверждённых связей используйте src/data/facility-links.manual.json и повторите convert.');
+  } else {
     console.warn('\nobjects.json имеет старый формат: связи продаж появятся после npm run facilities:import.');
   }
 
@@ -139,4 +158,4 @@ function main() {
   console.log(`Справочник: ${path.relative(ROOT, OBJECTS_PATH)}`);
 }
 
-main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

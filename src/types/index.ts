@@ -25,6 +25,9 @@ export interface Facility {
   source: '2gis' | 'manual';
   sourceId?: string;
   coordinateStatus: 'address' | 'manual' | 'legacy';
+  /** Несколько участников Excel могут ссылаться на один филиал 2GIS. */
+  matchKeys?: string[];
+  /** Поддержка справочников прежнего формата. */
   matchKey?: string;
 }
 

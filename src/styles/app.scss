@@ -435,13 +435,17 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
 
 
 // ---------- MapGL ----------
-.mapgl-wrap { position: absolute; inset: 0; overflow: hidden; background: #e5e3d9; }
+.mapgl-wrap {
+  position: absolute; inset: 0; overflow: hidden; background: #e5e3d9;
+  // Запрещаем pinch-zoom страницы только внутри карты: жест обрабатывает MapGL.
+  touch-action: none;
+}
 .mapgl-container { position: absolute; inset: 0; outline: none; }
 .mapgl-container:focus-visible { outline: 3px solid #e9c46a; outline-offset: -3px; }
 .mapgl-facility {
   position: relative; width: 44px; height: 44px; display: grid; place-items: center;
   padding: 0; border: 0; border-radius: 50%; background: transparent; cursor: pointer;
-  touch-action: manipulation;
+  touch-action: none;
   span {
     width: 18px; height: 18px; display: grid; place-items: center;
     border: 1.5px solid #fff; border-radius: 50%; color: #fff;
@@ -458,7 +462,7 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
   width: 44px; height: 44px; display: grid; place-items: center; padding: 0;
   border: 3px solid rgba(255,255,255,0.85); border-radius: 50%;
   background: #e9c46a; color: #173f4d; font-size: 13px; font-weight: 800;
-  box-shadow: 0 2px 9px rgba(22,48,58,0.35); cursor: pointer; touch-action: manipulation;
+  box-shadow: 0 2px 9px rgba(22,48,58,0.35); cursor: pointer; touch-action: none;
   &:hover { background: #f2d68b; }
   &:focus-visible { outline: 3px solid #173f4d; outline-offset: 2px; }
 }
