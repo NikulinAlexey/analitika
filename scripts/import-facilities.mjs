@@ -107,20 +107,30 @@ export async function resolveDistrictReference(feature, request) {
 
 export async function resolveRubric(type, regionId, request) {
   const query = CATEGORY_QUERIES[type];
-  const payload = await request('/2.0/catalog/rubric/search', {
-    q: query,
-    region_id: regionId,
-    page_size: '10',
-  });
-  const exact = (payload.result?.items ?? []).filter((item) => (
-    item.id && normalizeDistrictName(item.name) === query
-  ));
-  const unique = [...new Map(exact.map((item) => [String(item.id), item])).values()];
-  if (unique.length !== 1) {
-    const available = (payload.result?.items ?? []).map((item) => `${item.name} [${item.id}]`).join(', ');
-    throw new Error(`2GIS: рубрика «${query}» для region_id=${regionId} не определена однозначно. Ответ API: ${available || 'пусто'}`);
+  const availableItems = [];
+  for (let page = 1; page <= MAX_PAGE; page++) {
+    const payload = await request('/2.0/catalog/rubric/search', {
+      q: query,
+      region_id: regionId,
+      page: String(page),
+      page_size: String(PAGE_SIZE),
+    });
+    const items = payload.result?.items ?? [];
+    availableItems.push(...items);
+    if (items.length < PAGE_SIZE) break;
+    if (page === MAX_PAGE) throw new Error(`2GIS: слишком много рубрик «${query}» для region_id=${regionId}`);
   }
-  return { id: String(unique[0].id), name: unique[0].name };
+  const matched = availableItems.filter((item) => {
+    if (!item.id) return false;
+    const name = normalizeDistrictName(item.name);
+    return name === query || (type === 'clinic' && name.endsWith(` ${query}`));
+  });
+  const unique = [...new Map(matched.map((item) => [String(item.id), item])).values()];
+  if (!unique.length) {
+    const available = availableItems.map((item) => `${item.name} [${item.id}]`).join(', ');
+    throw new Error(`2GIS: рубрика «${query}» для region_id=${regionId} не определена. Ответ API: ${available || 'пусто'}`);
+  }
+  return { id: unique.map((item) => String(item.id)).join(','), name: query };
 }
 
 function facilityFromItem(item, type, districts) {

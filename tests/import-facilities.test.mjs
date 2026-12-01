@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   fetchDistrictCategory,
   importFacilityRegistry,
+  resolveRubric,
 } from '../scripts/import-facilities.mjs';
 import { facilityIdFromSource } from '../scripts/lib/facility-registry.mjs';
 
@@ -49,6 +50,19 @@ test('mock-импорт получает обе рубрики и строит �
   assert.ok(calls.filter((call) => call.endpoint === '/3.0/items').every((call) => (
     call.parameters.polygon.startsWith('POLYGON((') && call.parameters.region_id === '38'
   )));
+});
+
+test('для поликлиник объединяются только профильные рубрики', async () => {
+  const request = async () => response([
+    { id: '225', name: 'Детские поликлиники' },
+    { id: '224', name: 'Взрослые поликлиники' },
+    { id: '226', name: 'Стоматологические поликлиники' },
+    { id: '112853', name: 'Детские стоматологические поликлиники' },
+    { id: '205', name: 'Ветеринарные клиники' },
+    { id: '4521', name: 'Многопрофильные медицинские центры' },
+  ]);
+  const rubric = await resolveRubric('clinic', '38', request);
+  assert.equal(rubric.id, '225,224,226,112853');
 });
 
 test('импорт читает все страницы, а не только первые 10 объектов', async () => {
