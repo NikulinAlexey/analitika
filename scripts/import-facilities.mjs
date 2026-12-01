@@ -14,7 +14,7 @@ import { matchFacilitiesToSales, writeFacilityMatchReport } from './lib/facility
 
 const API_ROOT = 'https://catalog.api.2gis.com';
 const CACHE_DIR = path.join(ROOT, '.cache', '2gis');
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 10;
 const CATEGORY_QUERIES = { pharmacy: 'аптеки', clinic: 'поликлиники' };
 const FIELDS = [
   'items.point',
@@ -107,7 +107,7 @@ export async function resolveRubric(type, regionId, request) {
   const payload = await request('/2.0/catalog/rubric/search', {
     q: query,
     region_id: regionId,
-    page_size: '50',
+    page_size: '10',
   });
   const exact = (payload.result?.items ?? []).filter((item) => (
     item.id && normalizeDistrictName(item.name) === query

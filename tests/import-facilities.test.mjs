@@ -51,13 +51,13 @@ test('mock-импорт получает обе рубрики и строит �
   )));
 });
 
-test('импорт читает все страницы, а не только первые 50 объектов', async () => {
+test('импорт читает все страницы, а не только первые 10 объектов', async () => {
   const pages = [];
-  const items = Array.from({ length: 51 }, (_, index) => branch(`ph-${index}`, `Аптека ${index}`, `Адрес ${index}`));
+  const items = Array.from({ length: 11 }, (_, index) => branch(`ph-${index}`, `Аптека ${index}`, `Адрес ${index}`));
   const request = async (_endpoint, parameters) => {
     pages.push(Number(parameters.page));
-    const start = (Number(parameters.page) - 1) * 50;
-    return response(items.slice(start, start + 50), items.length);
+    const start = (Number(parameters.page) - 1) * 10;
+    return response(items.slice(start, start + 10), items.length);
   };
   const imported = await fetchDistrictCategory(
     feature,
@@ -67,7 +67,7 @@ test('импорт читает все страницы, а не только п
     request,
     { log: () => {}, districts },
   );
-  assert.equal(imported.facilities.length, 51);
+  assert.equal(imported.facilities.length, 11);
   assert.deepEqual(pages, [1, 2]);
 });
 
