@@ -242,8 +242,7 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
   &:hover:not(:disabled) { color: $ink; border-color: $ink-soft; background: $paper; }
   &:focus-visible { outline: 2px solid $teal; outline-offset: 2px; }
   &:disabled {
-    opacity: 0.4;
-    cursor: not-allowed;
+    opacity: 0.4; cursor: not-allowed;
   }
 }
 .field--light .field__select {
@@ -316,7 +315,7 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
 .login__card {
   width: 100%; max-width: 380px; padding: 30px 26px; text-align: center;
   background: #fff; border: 1px solid $line; border-radius: 16px;
-  box-shadow: 0 12px 32px rgba(22,48,58,0.08);
+  box-shadow: 0 12px 32px rgba(22, 48, 58, 0.08);
 }
 .login__title { margin: 0 0 4px; font-size: 18px; font-weight: 650; color: $ink; }
 .login__subtitle { margin: 0 0 22px; font-size: 13px; color: $ink-soft; }
@@ -333,8 +332,8 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
 .login__hint { margin-top: 6px; font-size: 12px; color: $ink-soft; opacity: 0.7; }
 @keyframes login-shake {
   0%, 100% { transform: translateX(0); }
-  25%, 75% { transform: translateX(-5px); }
-  50% { transform: translateX(5px); }
+  25% { transform: translateX(-5px); }
+  75% { transform: translateX(5px); }
 }
 
 
@@ -395,10 +394,10 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
 .facility-products table { min-width: 460px; }
 .facility-products thead th { background: $paper-2; }
 .facility-products td { vertical-align: middle; }
-.facility-products__empty { display: flex; align-items: center; justify-content: center; min-height: 160px; color: $ink-soft; }
+.facility-products__empty { margin: 0; padding: 24px 16px; border: 1px solid $line; border-radius: 12px; background: #fff; color: $ink-soft; text-align: center; }
 .facility-details__empty {
   display: flex; flex-direction: column; align-items: center; margin-top: 18px;
-  padding: 32px 20px; border: 1px solid $line; border-radius: 12px; background: rgba(255,255,255,0.68); text-align: center;
+  padding: 32px 20px; border: 1px solid $line; border-radius: 14px; background: rgba(255,255,255,0.68); text-align: center;
   > svg { color: $ink-soft; }
   h3 { margin: 12px 0 5px; font-size: 16px; }
   p { max-width: 400px; margin: 0; color: $ink-soft; font-size: 13px; }
@@ -424,7 +423,7 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
 .load-error {
   display: flex; align-items: center; justify-content: center; gap: 14px; padding: 10px 16px;
   background: #f8e0d7; color: #7b3525; font-size: 13px;
-  button { min-height: 32px; padding: 0 12px; border: 1px solid currentColor; border-radius: 4px; background: transparent; color: inherit; cursor: pointer; }
+  button { min-height: 32px; padding: 0 12px; border: 1px solid currentColor; border-radius: 8px; background: transparent; color: inherit; cursor: pointer; }
 }
 .map-loading { position: absolute; inset: 0; display: grid; place-items: center; background: $teal; color: $paper; }
 
@@ -527,7 +526,7 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
     padding: 0; border: 1px solid rgba(242,240,230,0.3); border-radius: 10px;
     background: transparent; color: #f2f0e6; cursor: pointer;
     &:hover { background: rgba(255,255,255,0.1); }
-    &:focus-visible { outline: 2px solid $teal; outline-offset: 2px; }
+    &:focus-visible { outline: 2px solid #e9c46a; outline-offset: 2px; }
   }
   .map-chips { display: none; }
   .load-error { flex-wrap: wrap; gap: 6px; font-size: 11px; }
