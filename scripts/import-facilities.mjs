@@ -2,248 +2,285 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { DISTRICTS_PATH, OBJECTS_PATH, ROOT, readSalesFiles, selectTakenRecords } from './lib/sales-source.mjs';
 import {
-  canonicalDistrict,
-  districtFrom2Gis,
-  facilityId,
-  facilityMatchKey,
-  readFacilities,
+  facilityIdFromSource,
+  normalizeDistrictName,
+  readManualLinks,
 } from './lib/facility-registry.mjs';
-import { districtAtLonLat } from './lib/district-geo.mjs';
+import { districtAtLonLat, pointInGeometry } from './lib/district-geo.mjs';
+import { matchFacilitiesToSales, writeFacilityMatchReport } from './lib/facility-matching.mjs';
 
 const API_ROOT = 'https://catalog.api.2gis.com';
 const CACHE_DIR = path.join(ROOT, '.cache', '2gis');
-const MANUAL_PATH = path.join(ROOT, 'src', 'data', 'facilities.manual.json');
+const PAGE_SIZE = 50;
+const CATEGORY_QUERIES = { pharmacy: 'аптеки', clinic: 'поликлиники' };
 const FIELDS = [
   'items.point',
   'items.full_address_name',
   'items.address_name',
   'items.address',
+  'items.building_name',
   'items.adm_div',
   'items.rubrics',
   'items.name_ex',
-  'items.search_attributes',
 ].join(',');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function createClient(apiKey) {
-  fs.mkdirSync(CACHE_DIR, { recursive: true });
+export function createClient(apiKey, options = {}) {
+  const cacheDir = options.cacheDir ?? CACHE_DIR;
+  const fetchImpl = options.fetchImpl ?? fetch;
+  fs.mkdirSync(cacheDir, { recursive: true });
   return async function request(endpoint, parameters) {
     const url = new URL(`${API_ROOT}${endpoint}`);
     url.search = new URLSearchParams({ ...parameters, key: apiKey, locale: 'ru_RU' });
     const cacheKey = crypto.createHash('sha256').update(`${endpoint}?${new URLSearchParams(parameters)}`).digest('hex');
-    const cachePath = path.join(CACHE_DIR, `${cacheKey}.json`);
+    const cachePath = path.join(cacheDir, `${cacheKey}.json`);
     if (fs.existsSync(cachePath)) return JSON.parse(fs.readFileSync(cachePath, 'utf8'));
-    const response = await fetch(url, { headers: { Accept: 'application/json' } });
+    const response = await fetchImpl(url, { headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error(`2GIS ${endpoint}: HTTP ${response.status}`);
     const payload = await response.json();
     if (payload.meta?.code && payload.meta.code !== 200) {
       throw new Error(`2GIS ${endpoint}: ${payload.meta.error?.message ?? `API code ${payload.meta.code}`}`);
     }
     fs.writeFileSync(cachePath, JSON.stringify(payload));
-    await sleep(150);
+    await sleep(options.delayMs ?? 150);
     return payload;
   };
 }
 
-function exactAddressItem(payload) {
-  const items = (payload.result?.items ?? []).filter((item) => (
-    Number.isFinite(item.point?.lon) && Number.isFinite(item.point?.lat)
-    && item.point.lon >= 29 && item.point.lon <= 31.2
-    && item.point.lat >= 59.4 && item.point.lat <= 60.5
-  ));
-  const exact = items.filter((item) => item.type === 'building'
-    || item.address?.components?.some((component) => component.type === 'street_number'));
-  return exact[0] ?? null;
+function districtQuery(feature) {
+  const { name, region } = feature.properties;
+  return region === 'spb' ? `${name} район, Санкт-Петербург` : `${name}, Ленинградская область`;
 }
 
-function groupPharmacies(records) {
-  const groups = new Map();
-  for (const record of records) {
-    const key = facilityMatchKey(record);
-    if (!key) continue;
-    const group = groups.get(key) ?? {
-      key,
-      address: record.address,
-      legalName: record.pt,
-      district: record.dst,
-      networks: new Map(),
-    };
-    if (!group.district && record.dst) group.district = record.dst;
-    if (record.n && record.n !== 'Others') {
-      group.networks.set(record.n, (group.networks.get(record.n) ?? 0) + 1);
-    }
-    groups.set(key, group);
-  }
-  return [...groups.values()];
-}
-
-function mostCommonNetwork(networks) {
-  return [...networks.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0], 'ru'))[0]?.[0] ?? null;
-}
-
-function resolveDistrict(sourceDistrict, item, districts, override) {
-  const fromSource = canonicalDistrict(override?.district ?? sourceDistrict, districts, 'spb');
-  const from2Gis = districtFrom2Gis(item, districts, 'spb');
-  if (fromSource && from2Gis && fromSource !== from2Gis && !override?.district) {
-    throw new Error(`Конфликт района: Excel=${fromSource}, 2GIS=${from2Gis}, ${item.full_address_name ?? item.address_name}`);
-  }
-  const district = fromSource ?? from2Gis;
-  if (!district) throw new Error(`Не удалось определить район: ${item.full_address_name ?? item.address_name}`);
-  return district;
-}
-
-function validatePosition(lon, lat, district, districts, override) {
-  if (override.skipDistrictCheck === true) return;
-  const geometricDistrict = districtAtLonLat(lon, lat, districts, 'spb');
-  if (geometricDistrict !== district) {
-    throw new Error(`Точка ${lon},${lat} находится в ${geometricDistrict ?? 'области вне районов'}, справочник указывает ${district}`);
-  }
-}
-
-async function importPharmacies(records, request, districts, manualByKey) {
-  const groups = groupPharmacies(records);
-  const byAddress = new Map();
-  for (const group of groups) {
-    const list = byAddress.get(group.address) ?? [];
-    list.push(group);
-    byAddress.set(group.address, list);
-  }
-  const facilities = [];
-  const unresolved = new Set();
-  let completed = 0;
-  for (const [address, addressGroups] of byAddress) {
-    const payload = await request('/3.0/items/geocode', {
-      q: address,
-      fields: FIELDS,
-      page_size: '10',
-    });
-    const item = exactAddressItem(payload);
-    for (const group of addressGroups) {
-      const override = manualByKey.get(group.key) ?? {};
-      const lon = override.lon ?? item?.point.lon;
-      const lat = override.lat ?? item?.point.lat;
-      if (!Number.isFinite(lon) || !Number.isFinite(lat)) {
-        unresolved.add(`${group.legalName} — ${address} [matchKey: ${group.key}]`);
-        continue;
-      }
-      const district = item
-        ? resolveDistrict(group.district, item, districts, override)
-        : canonicalDistrict(override.district ?? group.district, districts, 'spb');
-      if (!district) {
-        unresolved.add(`${group.legalName} — ${address} [matchKey: ${group.key}]: не указан канонический район`);
-        continue;
-      }
-      validatePosition(lon, lat, district, districts, override);
-      facilities.push({
-        id: facilityId(group),
-        matchKey: group.key,
-        type: 'pharmacy',
-        region: 'spb',
-        name: override.name ?? mostCommonNetwork(group.networks) ?? group.legalName,
-        legalName: group.legalName,
-        address: group.address,
-        district,
-        lon,
-        lat,
-        source: override.lon != null ? 'manual' : '2gis',
-        sourceId: item?.id,
-        coordinateStatus: override.lon != null ? 'manual' : 'address',
+function districtCandidates(payload, feature) {
+  const target = normalizeDistrictName(feature.properties.name);
+  const result = new Map();
+  for (const item of payload.result?.items ?? []) {
+    const pointInside = !Number.isFinite(item.point?.lon) || !Number.isFinite(item.point?.lat)
+      || pointInGeometry([item.point.lon, item.point.lat], feature.geometry);
+    if (!pointInside) continue;
+    const regionId = item.region_id ?? (item.adm_div ?? []).find((division) => division.type === 'region')?.id;
+    const entries = [
+      { id: item.id, name: item.name, type: item.type, regionId },
+      ...(item.adm_div ?? []).map((division) => ({
+        id: division.id,
+        name: division.name ?? division.caption,
+        type: division.type,
+        regionId: division.region_id ?? regionId,
+      })),
+    ];
+    for (const entry of entries) {
+      if (!entry.id || normalizeDistrictName(entry.name) !== target) continue;
+      if (entry.type && !String(entry.type).includes('district')) continue;
+      if (!entry.regionId) continue;
+      result.set(String(entry.id), {
+        districtId: String(entry.id),
+        regionId: String(entry.regionId),
+        name: entry.name,
       });
     }
-    completed++;
-    if (completed % 25 === 0) console.log(`  Геокодировано адресов: ${completed}/${byAddress.size}`);
   }
-  return { facilities, unresolved: [...unresolved], addresses: byAddress.size };
+  return [...result.values()];
 }
 
-async function importClinics(request, districts) {
+export async function resolveDistrictReference(feature, request) {
+  const payload = await request('/3.0/items/geocode', {
+    q: districtQuery(feature),
+    page_size: '10',
+    fields: 'items.point,items.adm_div,items.region_id',
+  });
+  const candidates = districtCandidates(payload, feature);
+  if (candidates.length !== 1) {
+    const detail = candidates.length
+      ? `найдены ${candidates.map((item) => `${item.name} [${item.districtId}]`).join(', ')}`
+      : 'подходящий district_id не найден';
+    throw new Error(`2GIS: неоднозначный район «${feature.properties.name}»: ${detail}`);
+  }
+  return candidates[0];
+}
+
+export async function resolveRubric(type, regionId, request) {
+  const query = CATEGORY_QUERIES[type];
+  const payload = await request('/2.0/catalog/rubric/search', {
+    q: query,
+    region_id: regionId,
+    page_size: '50',
+  });
+  const exact = (payload.result?.items ?? []).filter((item) => (
+    item.id && normalizeDistrictName(item.name) === query
+  ));
+  const unique = [...new Map(exact.map((item) => [String(item.id), item])).values()];
+  if (unique.length !== 1) {
+    const available = (payload.result?.items ?? []).map((item) => `${item.name} [${item.id}]`).join(', ');
+    throw new Error(`2GIS: рубрика «${query}» для region_id=${regionId} не определена однозначно. Ответ API: ${available || 'пусто'}`);
+  }
+  return { id: String(unique[0].id), name: unique[0].name };
+}
+
+function facilityFromItem(item, type, districts) {
+  if (!item.id || item.is_deleted || !Number.isFinite(item.point?.lon) || !Number.isFinite(item.point?.lat)) return null;
+  const district = districtAtLonLat(item.point.lon, item.point.lat, districts);
+  if (!district) return { outside: true };
+  const feature = districts.features.find((candidate) => candidate.properties.name === district);
+  const sourceId = String(item.id);
+  const legalName = item.name_ex?.legal_name?.trim();
+  return {
+    id: facilityIdFromSource(type, sourceId),
+    type,
+    region: feature.properties.region,
+    name: item.name_ex?.short_name ?? item.name_ex?.primary ?? item.name,
+    ...(legalName ? { legalName } : {}),
+    address: item.full_address_name ?? item.address_name ?? item.building_name ?? '',
+    district,
+    lon: item.point.lon,
+    lat: item.point.lat,
+    source: '2gis',
+    sourceId,
+    coordinateStatus: 'address',
+    matchKeys: [],
+  };
+}
+
+export async function fetchDistrictCategory(feature, reference, rubric, type, request, options = {}) {
+  const log = options.log ?? (() => {});
+  const districts = options.districts;
+  if (!districts) throw new Error('Для проверки координат передайте districts');
   const facilities = new Map();
   let page = 1;
+  let fetched = 0;
   let total = Infinity;
-  while (facilities.size < total && page <= 100) {
+  let outside = 0;
+  while (fetched < total) {
     const payload = await request('/3.0/items', {
-      q: 'поликлиника',
-      city_id: '38',
+      rubric_id: rubric.id,
+      region_id: reference.regionId,
+      district_id: reference.districtId,
       type: 'branch',
       page: String(page),
-      page_size: '50',
+      page_size: String(PAGE_SIZE),
       fields: FIELDS,
     });
     const items = payload.result?.items ?? [];
-    total = payload.result?.total ?? items.length;
-    for (const item of items) {
-      if (!item.id || facilities.has(item.id) || item.is_deleted) continue;
-      if (!Number.isFinite(item.point?.lon) || !Number.isFinite(item.point?.lat)) continue;
-      const district = districtFrom2Gis(item, districts, 'spb');
-      const address = item.full_address_name ?? item.address_name;
-      if (!district || !address) continue;
-      validatePosition(item.point.lon, item.point.lat, district, districts, {});
-      const sourceId = String(item.id);
-      facilities.set(item.id, {
-        id: `cl-${crypto.createHash('sha256').update(sourceId).digest('hex').slice(0, 24)}`,
-        type: 'clinic',
-        region: 'spb',
-        name: item.name_ex?.short_name ?? item.name_ex?.primary ?? item.name,
-        address,
-        district,
-        lon: item.point.lon,
-        lat: item.point.lat,
-        source: '2gis',
-        sourceId,
-        coordinateStatus: 'address',
-      });
+    total = Number(payload.result?.total ?? items.length);
+    if (!items.length && fetched < total) {
+      throw new Error(`2GIS: пустая страница ${page} при total=${total}, ${feature.properties.name}, ${rubric.name}`);
     }
-    console.log(`  Поликлиники: страница ${page}, получено ${items.length}, в справочнике ${facilities.size}/${total}`);
-    if (items.length < 50) break;
+    let added = 0;
+    for (const item of items) {
+      const facility = facilityFromItem(item, type, districts);
+      if (!facility) continue;
+      if (facility.outside) {
+        outside++;
+        continue;
+      }
+      if (!facilities.has(facility.sourceId)) added++;
+      facilities.set(facility.sourceId, facility);
+    }
+    fetched += items.length;
+    log(`  ${feature.properties.name} / ${rubric.name}: страница ${page}, получено ${items.length}, объектов ${facilities.size}/${total}`);
+    if (fetched < total && (items.length < PAGE_SIZE || added === 0)) {
+      throw new Error(`2GIS: неполная или повторяющаяся пагинация, ${feature.properties.name}, ${rubric.name}, страница ${page}`);
+    }
+    if (items.length < PAGE_SIZE) break;
     page++;
+    if (page > 200) throw new Error(`2GIS: превышен лимит страниц для ${feature.properties.name}, ${rubric.name}`);
   }
-  return [...facilities.values()];
+  return { facilities: [...facilities.values()], outside, total };
 }
 
-function legacyLoFacilities() {
-  return readFacilities().filter((facility) => facility.district.endsWith('район')).map((facility) => {
-    const { x: _x, y: _y, sales: _sales, ...source } = facility;
-    return {
-      ...source,
-      id: `lo-${crypto.createHash('sha256').update(`${facility.name}|${facility.district}|${facility.lon}|${facility.lat}`).digest('hex').slice(0, 24)}`,
-      region: 'lo',
-      address: facility.address ?? '',
-      source: 'manual',
-      coordinateStatus: 'legacy',
-    };
-  });
+export async function importFacilityRegistry(request, districts, options = {}) {
+  const log = options.log ?? console.log;
+  const facilities = new Map();
+  const rubricCache = new Map();
+  const coverage = [];
+  let outside = 0;
+
+  for (const feature of districts.features) {
+    const reference = await resolveDistrictReference(feature, request);
+    coverage.push({
+      district: feature.properties.name,
+      region: feature.properties.region,
+      districtId: reference.districtId,
+      regionId: reference.regionId,
+    });
+    for (const type of ['pharmacy', 'clinic']) {
+      const rubricKey = `${reference.regionId}|${type}`;
+      if (!rubricCache.has(rubricKey)) {
+        rubricCache.set(rubricKey, await resolveRubric(type, reference.regionId, request));
+      }
+      const rubric = rubricCache.get(rubricKey);
+      const imported = await fetchDistrictCategory(feature, reference, rubric, type, request, { log, districts });
+      outside += imported.outside;
+      for (const facility of imported.facilities) {
+        const previous = facilities.get(facility.sourceId);
+        if (previous && previous.type !== facility.type) {
+          throw new Error(`2GIS sourceId ${facility.sourceId} одновременно относится к аптекам и поликлиникам`);
+        }
+        facilities.set(facility.sourceId, facility);
+      }
+    }
+  }
+  const result = [...facilities.values()].sort((a, b) => (
+    a.district.localeCompare(b.district, 'ru')
+    || a.type.localeCompare(b.type)
+    || a.name.localeCompare(b.name, 'ru')
+    || a.sourceId.localeCompare(b.sourceId)
+  ));
+  if (!result.length) throw new Error('2GIS вернул пустой справочник; objects.json не перезаписан');
+  validateImportedFacilities(result, districts);
+  return { facilities: result, coverage, outside };
 }
 
-async function main() {
+export function validateImportedFacilities(facilities, districts) {
+  const ids = new Set();
+  const sourceIds = new Set();
+  const knownDistricts = new Set(districts.features.map((feature) => feature.properties.name));
+  for (const facility of facilities) {
+    if (!facility.id || ids.has(facility.id)) throw new Error(`Дубль ID объекта: ${facility.id}`);
+    if (!facility.sourceId || sourceIds.has(facility.sourceId)) throw new Error(`Дубль sourceId: ${facility.sourceId}`);
+    if (!facility.name || !knownDistricts.has(facility.district)) throw new Error(`Некорректный объект: ${facility.sourceId}`);
+    if (!Number.isFinite(facility.lon) || !Number.isFinite(facility.lat)) throw new Error(`Нет координат: ${facility.sourceId}`);
+    if (districtAtLonLat(facility.lon, facility.lat, districts) !== facility.district) {
+      throw new Error(`Точка вне своего района: ${facility.sourceId}`);
+    }
+    ids.add(facility.id);
+    sourceIds.add(facility.sourceId);
+  }
+}
+
+function writeObjects(facilities) {
+  const temporary = `${OBJECTS_PATH}.tmp`;
+  fs.writeFileSync(temporary, `${JSON.stringify(facilities, null, 2)}\n`);
+  fs.renameSync(temporary, OBJECTS_PATH);
+}
+
+export async function main() {
   const apiKey = process.env.DGIS_API_KEY;
   if (!apiKey) {
     throw new Error('Для импорта задайте DGIS_API_KEY в окружении Node. Текущий objects.json не изменён.');
   }
   const districts = JSON.parse(fs.readFileSync(DISTRICTS_PATH, 'utf8'));
-  const manual = JSON.parse(fs.readFileSync(MANUAL_PATH, 'utf8'));
-  const manualByKey = new Map(manual.filter((item) => item.matchKey).map((item) => [item.matchKey, item]));
-  const parsed = readSalesFiles();
-  const { taken } = selectTakenRecords(parsed);
-  const spbRecords = taken.filter((record) => record.sub === 'Санкт-Петербург' && record.address);
+  const { taken } = selectTakenRecords(readSalesFiles());
+  const manualLinks = readManualLinks();
   const request = createClient(apiKey);
 
-  console.log(`Уникальных СПб-записей продаж для связи: ${spbRecords.length}`);
-  const pharmacies = await importPharmacies(spbRecords, request, districts, manualByKey);
-  if (pharmacies.unresolved.length) {
-    console.error(`Не удалось точно геокодировать ${pharmacies.unresolved.length} адресов. Примеры:`);
-    for (const address of pharmacies.unresolved.slice(0, 15)) console.error(`  ! ${address}`);
-    throw new Error('objects.json не перезаписан: устраните адреса через официальный ответ 2GIS или manual overrides.');
-  }
-  const clinics = await importClinics(request, districts);
-  const facilities = [...pharmacies.facilities, ...clinics, ...legacyLoFacilities()];
-  const ids = new Set(facilities.map((facility) => facility.id));
-  if (ids.size !== facilities.length) throw new Error('Дубли ID после импорта; objects.json не перезаписан');
-  fs.writeFileSync(OBJECTS_PATH, `${JSON.stringify(facilities, null, 2)}\n`);
-  console.log(`Записано: ${path.relative(ROOT, OBJECTS_PATH)}`);
-  console.log(`Аптек СПб: ${pharmacies.facilities.length}; поликлиник СПб: ${clinics.length}; объектов ЛО: ${facilities.length - pharmacies.facilities.length - clinics.length}`);
-  console.log('Теперь выполните npm run convert и npm run audit.');
+  console.log('Импорт полного справочника 2GIS: аптеки и поликлиники, все районы СПб и ЛО.');
+  const imported = await importFacilityRegistry(request, districts);
+  const matched = matchFacilitiesToSales(taken, imported.facilities, { manualLinks, districts });
+  validateImportedFacilities(matched.facilities, districts);
+  writeObjects(matched.facilities);
+  const paths = writeFacilityMatchReport(matched.report);
+
+  console.log(`\nЗаписано: ${path.relative(ROOT, OBJECTS_PATH)}`);
+  console.log(`Аптек: ${matched.report.summary.pharmacies}; поликлиник: ${matched.report.summary.clinics}; вне районов: ${imported.outside}`);
+  console.log(`Excel: автоматически ${matched.report.summary.auto}, вручную ${matched.report.summary.manual}, спорных ${matched.report.summary.ambiguous}, без совпадения ${matched.report.summary.unmatched}`);
+  console.log(`Отчёты: ${path.relative(ROOT, paths.markdownPath)}, ${path.relative(ROOT, paths.jsonPath)}`);
+  console.log('Проверьте отчёт, затем выполните npm run convert и npm run audit.');
 }
 
-await main();
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  await main();
+}
