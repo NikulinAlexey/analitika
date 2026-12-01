@@ -15,6 +15,9 @@ import { matchFacilitiesToSales, writeFacilityMatchReport } from './lib/facility
 const API_ROOT = 'https://catalog.api.2gis.com';
 const CACHE_DIR = path.join(ROOT, '.cache', '2gis');
 const PAGE_SIZE = 10;
+const MAX_PAGE = 5;
+const MAX_RESULTS = PAGE_SIZE * MAX_PAGE;
+const MAX_SPLIT_DEPTH = 12;
 const CATEGORY_QUERIES = { pharmacy: 'аптеки', clinic: 'поликлиники' };
 const FIELDS = [
   'items.point',
@@ -144,11 +147,50 @@ function facilityFromItem(item, type, districts) {
   };
 }
 
+function geometryBounds(geometry) {
+  const points = [];
+  const visit = (coordinates) => {
+    if (!Array.isArray(coordinates)) return;
+    if (typeof coordinates[0] === 'number' && typeof coordinates[1] === 'number') {
+      points.push(coordinates);
+      return;
+    }
+    coordinates.forEach(visit);
+  };
+  visit(geometry.coordinates);
+  if (!points.length) throw new Error('Не удалось определить границы района');
+  return {
+    minLon: Math.min(...points.map((point) => point[0])),
+    minLat: Math.min(...points.map((point) => point[1])),
+    maxLon: Math.max(...points.map((point) => point[0])),
+    maxLat: Math.max(...points.map((point) => point[1])),
+  };
+}
+
+function splitBounds(bounds) {
+  const midLon = (bounds.minLon + bounds.maxLon) / 2;
+  const midLat = (bounds.minLat + bounds.maxLat) / 2;
+  return [
+    { minLon: bounds.minLon, minLat: bounds.minLat, maxLon: midLon, maxLat: midLat },
+    { minLon: midLon, minLat: bounds.minLat, maxLon: bounds.maxLon, maxLat: midLat },
+    { minLon: bounds.minLon, minLat: midLat, maxLon: midLon, maxLat: bounds.maxLat },
+    { minLon: midLon, minLat: midLat, maxLon: bounds.maxLon, maxLat: bounds.maxLat },
+  ];
+}
+
+function boundsPolygon(bounds) {
+  const point = (lon, lat) => `${lon.toFixed(7)} ${lat.toFixed(7)}`;
+  return `POLYGON((${point(bounds.minLon, bounds.minLat)}, ${point(bounds.maxLon, bounds.minLat)}, ${point(bounds.maxLon, bounds.maxLat)}, ${point(bounds.minLon, bounds.maxLat)}, ${point(bounds.minLon, bounds.minLat)}))`;
+}
+
 export async function fetchDistrictCategory(feature, reference, rubric, type, request, options = {}) {
   const log = options.log ?? (() => {});
   const districts = options.districts;
   if (!districts) throw new Error('Для проверки координат передайте districts');
+  const bounds = options.bounds ?? geometryBounds(feature.geometry);
+  const depth = options.depth ?? 0;
   const facilities = new Map();
+  const rawItemIds = new Set();
   let page = 1;
   let fetched = 0;
   let total = Infinity;
@@ -157,7 +199,7 @@ export async function fetchDistrictCategory(feature, reference, rubric, type, re
     const payload = await request('/3.0/items', {
       rubric_id: rubric.id,
       region_id: reference.regionId,
-      district_id: reference.districtId,
+      polygon: boundsPolygon(bounds),
       type: 'branch',
       page: String(page),
       page_size: String(PAGE_SIZE),
@@ -165,28 +207,50 @@ export async function fetchDistrictCategory(feature, reference, rubric, type, re
     });
     const items = payload.result?.items ?? [];
     total = Number(payload.result?.total ?? items.length);
+
+    if (page === 1 && total > MAX_RESULTS) {
+      if (depth >= MAX_SPLIT_DEPTH) {
+        throw new Error(`2GIS: более ${MAX_RESULTS} объектов в минимальной области, ${feature.properties.name}, ${rubric.name}`);
+      }
+      const combined = { facilities: new Map(), outside: 0, total: 0 };
+      for (const childBounds of splitBounds(bounds)) {
+        const imported = await fetchDistrictCategory(feature, reference, rubric, type, request, {
+          ...options,
+          bounds: childBounds,
+          depth: depth + 1,
+        });
+        combined.outside += imported.outside;
+        combined.total += imported.total;
+        for (const facility of imported.facilities) combined.facilities.set(facility.sourceId, facility);
+      }
+      return { facilities: [...combined.facilities.values()], outside: combined.outside, total: combined.total };
+    }
+
     if (!items.length && fetched < total) {
       throw new Error(`2GIS: пустая страница ${page} при total=${total}, ${feature.properties.name}, ${rubric.name}`);
     }
-    let added = 0;
+    let newRawItems = 0;
     for (const item of items) {
+      if (item.id && !rawItemIds.has(String(item.id))) {
+        rawItemIds.add(String(item.id));
+        newRawItems++;
+      }
       const facility = facilityFromItem(item, type, districts);
       if (!facility) continue;
       if (facility.outside) {
         outside++;
         continue;
       }
-      if (!facilities.has(facility.sourceId)) added++;
       facilities.set(facility.sourceId, facility);
     }
     fetched += items.length;
-    log(`  ${feature.properties.name} / ${rubric.name}: страница ${page}, получено ${items.length}, объектов ${facilities.size}/${total}`);
-    if (fetched < total && (items.length < PAGE_SIZE || added === 0)) {
+    log(`  ${feature.properties.name} / ${rubric.name}: область ${depth}, страница ${page}, получено ${items.length}, объектов ${facilities.size}/${total}`);
+    if (fetched < total && (items.length < PAGE_SIZE || newRawItems === 0)) {
       throw new Error(`2GIS: неполная или повторяющаяся пагинация, ${feature.properties.name}, ${rubric.name}, страница ${page}`);
     }
     if (items.length < PAGE_SIZE) break;
     page++;
-    if (page > 200) throw new Error(`2GIS: превышен лимит страниц для ${feature.properties.name}, ${rubric.name}`);
+    if (page > MAX_PAGE) throw new Error(`2GIS: превышен лимит страниц для ${feature.properties.name}, ${rubric.name}`);
   }
   return { facilities: [...facilities.values()], outside, total };
 }

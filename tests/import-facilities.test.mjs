@@ -47,7 +47,7 @@ test('mock-импорт получает обе рубрики и строит �
   assert.equal(imported.facilities.find((item) => item.sourceId === 'ph-1').id, facilityIdFromSource('pharmacy', 'ph-1'));
   assert.equal(imported.coverage[0].districtId, 'district-1');
   assert.ok(calls.filter((call) => call.endpoint === '/3.0/items').every((call) => (
-    call.parameters.district_id === 'district-1' && call.parameters.region_id === '38'
+    call.parameters.polygon.startsWith('POLYGON((') && call.parameters.region_id === '38'
   )));
 });
 
@@ -72,7 +72,7 @@ test('импорт читает все страницы, а не только п
 });
 
 test('повторяющаяся страница не выдаётся за полный импорт', async () => {
-  const request = async () => response([branch('same', 'Ригла', 'Адрес')], 100);
+  const request = async () => response([branch('same', 'Ригла', 'Адрес')], 11);
   await assert.rejects(
     fetchDistrictCategory(
       feature,
@@ -101,4 +101,37 @@ test('точка вне согласованных районов не попа�
   );
   assert.equal(imported.facilities.length, 0);
   assert.equal(imported.outside, 1);
+});
+
+test('область с более чем 50 объектами делится без потери филиалов', async () => {
+  const items = Array.from({ length: 51 }, (_, index) => ({
+    ...branch(`ph-${index}`, `Аптека ${index}`, `Адрес ${index}`),
+    point: { lon: 30.1 + (index % 6) * 0.12, lat: 59.1 + Math.floor(index / 6) * 0.08 },
+  }));
+  let requests = 0;
+  const request = async (_endpoint, parameters) => {
+    requests++;
+    const coordinates = [...parameters.polygon.matchAll(/(\d+\.\d+) (\d+\.\d+)/g)]
+      .map((match) => ({ lon: Number(match[1]), lat: Number(match[2]) }));
+    const minLon = Math.min(...coordinates.map((point) => point.lon));
+    const maxLon = Math.max(...coordinates.map((point) => point.lon));
+    const minLat = Math.min(...coordinates.map((point) => point.lat));
+    const maxLat = Math.max(...coordinates.map((point) => point.lat));
+    const inside = items.filter((item) => (
+      item.point.lon >= minLon && item.point.lon <= maxLon
+      && item.point.lat >= minLat && item.point.lat <= maxLat
+    ));
+    const start = (Number(parameters.page) - 1) * 10;
+    return response(inside.slice(start, start + 10), inside.length);
+  };
+  const imported = await fetchDistrictCategory(
+    feature,
+    { districtId: 'district-1', regionId: '38' },
+    { id: 'rubric-ph', name: 'аптеки' },
+    'pharmacy',
+    request,
+    { log: () => {}, districts },
+  );
+  assert.equal(imported.facilities.length, 51);
+  assert.ok(requests >= 5);
 });
