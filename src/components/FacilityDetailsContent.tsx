@@ -96,7 +96,7 @@ export default function FacilityDetailsContent({
                 <span>сумма продаж</span>
               </div>
               <div className="facility-metric">
-                <strong>{fmtInt.format(analytics.packs)} ₽</strong>
+                <strong>{fmtInt.format(analytics.packs)}</strong>
                 <span>штук продано</span>
               </div>
               <div className="facility-metric">
@@ -123,7 +123,7 @@ export default function FacilityDetailsContent({
                         <tr key={product.name}>
                           <td>{product.name}</td>
                           <td className="num">{fmtInt.format(product.packs)}</td>
-                          <td className="num">{fmtInt.format(product.amount)} ₽</td>
+                          <td className="num">{fmtInt.format(product.amount)}</td>
                           <td className="num">{product.share.toFixed(1)}%</td>
                         </tr>
                       ))}
