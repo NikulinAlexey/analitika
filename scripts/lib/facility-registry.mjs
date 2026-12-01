@@ -1,19 +1,23 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
-import { norm, OBJECTS_PATH } from './sales-source.mjs';
+import path from 'node:path';
+import { norm, OBJECTS_PATH, ROOT } from './sales-source.mjs';
+
+export const MANUAL_LINKS_PATH = path.join(ROOT, 'src', 'data', 'facility-links.manual.json');
 
 export function normalizeAddress(value) {
   return norm(value)
     .toLowerCase()
     .replaceAll('ё', 'е')
-    .replace(/\bпроспект\b|\bпр-кт\b/gu, 'пр')
-    .replace(/\bулица\b/gu, 'ул')
-    .replace(/\bбульвар\b/gu, 'б')
-    .replace(/\bпереулок\b/gu, 'пер')
-    .replace(/\bнабережная\b/gu, 'наб')
-    .replace(/\bкорпус\b/gu, 'к')
-    .replace(/\bстроение\b/gu, 'стр')
-    .replace(/\bлитера\b/gu, 'лит')
+    .replace(/(?<![a-zа-я0-9])(?:проспект|пр-кт)(?![a-zа-я0-9])/gu, 'пр')
+    .replace(/(?<![a-zа-я0-9])улица(?![a-zа-я0-9])/gu, 'ул')
+    .replace(/(?<![a-zа-я0-9])бульвар(?![a-zа-я0-9])/gu, 'б')
+    .replace(/(?<![a-zа-я0-9])переулок(?![a-zа-я0-9])/gu, 'пер')
+    .replace(/(?<![a-zа-я0-9])набережная(?![a-zа-я0-9])/gu, 'наб')
+    .replace(/(?<![a-zа-я0-9])корпус(?![a-zа-я0-9])/gu, 'к')
+    .replace(/(?<![a-zа-я0-9])строение(?![a-zа-я0-9])/gu, 'стр')
+    .replace(/(?<![a-zа-я0-9])литера(?![a-zа-я0-9])/gu, 'лит')
+    .replace(/(?<![a-zа-я0-9])дом(?![a-zа-я0-9])/gu, 'д')
     .replace(/[^a-zа-я0-9]+/gu, ' ')
     .trim()
     .replace(/\s+/g, ' ');
@@ -23,45 +27,97 @@ export function normalizeLegalName(value) {
   return norm(value)
     .toLowerCase()
     .replaceAll('ё', 'е')
-    .replace(/\b(?:ооо|ао|пао|зао|ип)\b/gu, '')
+    .replace(/(?<![a-zа-я0-9])(?:ооо|ао|пао|зао|ип)(?![a-zа-я0-9])/gu, '')
     .replace(/[^a-zа-я0-9]+/gu, ' ')
     .trim()
     .replace(/\s+/g, ' ');
 }
 
+export function normalizeDistrictName(value) {
+  return norm(value)
+    .toLowerCase()
+    .replaceAll('ё', 'е')
+    .replace(/^р\s*н\s+/u, '')
+    .replace(/\s+(?:район|р-н)$/u, '')
+    .trim();
+}
+
+export function addressForMatch(value, district) {
+  let address = normalizeAddress(value)
+    .replace(/(?<![a-zа-я0-9])д (?=\d)/gu, '')
+    .replace(/^(?:россия |рф )/u, '')
+    .replace(/^г /u, '')
+    .replace(/^(?:санкт петербург|ленинградская область)(?: г)? /u, '')
+    .replace(/^(?:санкт петербург|ленинградская область)(?: г)? /u, '');
+  const normalizedDistrict = normalizeDistrictName(district);
+  if (normalizedDistrict) {
+    address = address
+      .replace(new RegExp(`^${normalizedDistrict}(?: район)? `, 'u'), '')
+      .replace(new RegExp(`^г ${normalizedDistrict} `, 'u'), '');
+  }
+  return address.trim();
+}
+
 export function facilityMatchKey(record) {
   const address = normalizeAddress(record.address);
   if (!address) return null;
-  const identity = norm(record.inn)
-    ? `inn:${norm(record.inn)}`
-    : `name:${normalizeLegalName(record.pt ?? record.legalName ?? record.name)}`;
+  const inn = norm(record.inn).replace(/\D/gu, '');
+  const legalName = normalizeLegalName(record.pt ?? record.legalName ?? record.name);
+  if (!inn && !legalName) return null;
+  const identity = inn ? `inn:${inn}` : `name:${legalName}`;
   return crypto.createHash('sha256').update(`${address}|${identity}`).digest('hex').slice(0, 24);
 }
 
-export function facilityId(record) {
-  if (record.matchKey) return `ph-${record.matchKey}`;
-  const key = facilityMatchKey(record);
-  return key ? `ph-${key}` : null;
+export function facilityIdFromSource(type, sourceId) {
+  const prefix = type === 'clinic' ? 'cl' : 'ph';
+  const hash = crypto.createHash('sha256').update(String(sourceId)).digest('hex').slice(0, 24);
+  return `${prefix}-${hash}`;
 }
 
-export function readFacilities(path = OBJECTS_PATH) {
-  if (!fs.existsSync(path)) return [];
-  const value = JSON.parse(fs.readFileSync(path, 'utf8'));
-  if (!Array.isArray(value)) throw new Error(`${path} должен содержать массив объектов`);
+export function readFacilities(filePath = OBJECTS_PATH) {
+  if (!fs.existsSync(filePath)) return [];
+  const value = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  if (!Array.isArray(value)) throw new Error(`${filePath} должен содержать массив объектов`);
   return value;
+}
+
+export function readManualLinks(filePath = MANUAL_LINKS_PATH) {
+  if (!fs.existsSync(filePath)) return [];
+  const value = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+  if (!Array.isArray(value)) throw new Error(`${filePath} должен содержать массив ручных связей`);
+  const byKey = new Map();
+  return value.map((item, index) => {
+    const matchKey = norm(item.matchKey);
+    const sourceId = norm(item.sourceId);
+    if (!matchKey || !sourceId) {
+      throw new Error(`Ручная связь №${index + 1}: обязательны matchKey и sourceId`);
+    }
+    if (byKey.has(matchKey) && byKey.get(matchKey) !== sourceId) {
+      throw new Error(`matchKey ${matchKey} вручную связан с двумя разными sourceId`);
+    }
+    byKey.set(matchKey, sourceId);
+    return { matchKey, sourceId, comment: norm(item.comment) || undefined };
+  });
+}
+
+export function facilityMatchKeys(facility) {
+  return [...new Set([...(facility.matchKeys ?? []), ...(facility.matchKey ? [facility.matchKey] : [])])];
 }
 
 export function buildFacilityIndex(facilities) {
   const byId = new Map();
+  const bySourceId = new Map();
   const byMatchKey = new Map();
   for (const facility of facilities) {
     if (facility.id) byId.set(facility.id, facility);
-    if (!facility.matchKey) continue;
-    const list = byMatchKey.get(facility.matchKey) ?? [];
-    list.push(facility);
-    byMatchKey.set(facility.matchKey, list);
+    if (facility.sourceId) bySourceId.set(String(facility.sourceId), facility);
+    for (const matchKey of facilityMatchKeys(facility)) {
+      const list = byMatchKey.get(matchKey) ?? [];
+      list.push(facility);
+      byMatchKey.set(matchKey, list);
+    }
   }
-  return { byId, byMatchKey };
+  return { byId, bySourceId, byMatchKey };
 }
 
 export function linkSale(record, index) {
@@ -72,16 +128,11 @@ export function linkSale(record, index) {
 }
 
 export function canonicalDistrict(value, districts, region) {
-  const source = norm(value).toLowerCase().replaceAll('ё', 'е');
-  const simplified = source
-    .replace(/^р\s*н\s+/u, '')
-    .replace(/\s+(?:район|р-н)$/u, '')
-    .trim();
+  const simplified = normalizeDistrictName(value);
   const match = districts.find((district) => {
     const properties = district.properties ?? district;
     if (region && properties.region !== region) return false;
-    const name = norm(properties.name).toLowerCase().replaceAll('ё', 'е').replace(/\s+район$/u, '');
-    return name === simplified;
+    return normalizeDistrictName(properties.name) === simplified;
   });
   return match ? (match.properties?.name ?? match.name) : null;
 }
