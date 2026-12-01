@@ -8,5 +8,6 @@ dist-ssr
 public/data/sales.json
 scripts/access.pin
 .cache/
+reports/
 .env
 .env.*
