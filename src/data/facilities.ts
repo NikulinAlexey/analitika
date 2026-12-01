@@ -18,13 +18,16 @@ export function normalizeFacilities(value: unknown): Facility[] {
       region: input.region ?? (input.district.endsWith('район') ? 'lo' : 'spb'),
       name: input.name,
       legalName: input.legalName,
-      address: input.address?.trim() || 'Адрес будет добавлен после импорта 2GIS',
+      address: input.address?.trim() || (input.source === '2gis'
+        ? 'Адрес не указан в 2GIS'
+        : 'Адрес будет добавлен после импорта 2GIS'),
       district: input.district,
       lon: input.lon,
       lat: input.lat,
       source: input.source ?? 'manual',
       sourceId: input.sourceId,
       coordinateStatus: input.coordinateStatus ?? 'legacy',
+      matchKeys: input.matchKeys ? [...new Set(input.matchKeys)] : undefined,
       matchKey: input.matchKey,
     };
   });

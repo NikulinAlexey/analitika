@@ -82,11 +82,10 @@ export default function FacilityDetailsContent({
         {!analytics.hasLinkedSales ? (
           <div className="facility-details__empty">
             <Building2 size={26} aria-hidden="true" />
-            <h3>{facility.type === 'clinic' ? 'Нет связанных продаж' : 'Объект ещё не связан с продажами'}</h3>
+            <h3>В Excel нет продаж для этого объекта</h3>
             <p>
-              {facility.type === 'clinic'
-                ? `С этой поликлиникой нет записей о продажах${period === 'all' ? '' : ` за период «${periodLabel(period)}»`}. Это справочная карточка учреждения.`
-                : 'Проверьте привязку адреса после импорта справочника. Нулевые продажи не подставляются.'}
+              Это справочная карточка 2GIS. Объект показан на карте независимо от наличия связанных продаж;
+              нулевые значения не подставляются.
             </p>
           </div>
         ) : (
@@ -97,7 +96,7 @@ export default function FacilityDetailsContent({
                 <span>сумма продаж</span>
               </div>
               <div className="facility-metric">
-                <strong>{fmtInt.format(analytics.packs)}</strong>
+                <strong>{fmtInt.format(analytics.packs)} ₽</strong>
                 <span>штук продано</span>
               </div>
               <div className="facility-metric">
@@ -112,7 +111,7 @@ export default function FacilityDetailsContent({
                 <span>{periodLabel(period)}</span>
               </div>
               {analytics.products.length === 0 ? (
-                <p className="facility-products__empty">За выбранный период у этой аптеки нет продаж.</p>
+                <p className="facility-products__empty">За выбранный период у этого объекта нет продаж.</p>
               ) : (
                 <div className="facility-products__scroll">
                   <table>
@@ -124,7 +123,7 @@ export default function FacilityDetailsContent({
                         <tr key={product.name}>
                           <td>{product.name}</td>
                           <td className="num">{fmtInt.format(product.packs)}</td>
-                          <td className="num">{fmtInt.format(product.amount)}</td>
+                          <td className="num">{fmtInt.format(product.amount)} ₽</td>
                           <td className="num">{product.share.toFixed(1)}%</td>
                         </tr>
                       ))}
