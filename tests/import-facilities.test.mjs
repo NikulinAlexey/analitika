@@ -26,6 +26,22 @@ const branch = (id, name, address) => ({
   point: { lon: 30.5, lat: 59.5 },
 });
 
+function requestWithinPolygons(items) {
+  return async (_endpoint, parameters) => {
+    const coordinates = [...parameters.polygon.matchAll(/(\d+\.\d+) (\d+\.\d+)/g)]
+      .map((match) => ({ lon: Number(match[1]), lat: Number(match[2]) }));
+    const minLon = Math.min(...coordinates.map((point) => point.lon));
+    const maxLon = Math.max(...coordinates.map((point) => point.lon));
+    const minLat = Math.min(...coordinates.map((point) => point.lat));
+    const maxLat = Math.max(...coordinates.map((point) => point.lat));
+    const inside = items.filter((item) => (
+      item.point.lon >= minLon && item.point.lon <= maxLon
+      && item.point.lat >= minLat && item.point.lat <= maxLat
+    ));
+    return response(inside.slice(0, 10), inside.length);
+  };
+}
+
 test('пустой ответ Results not found преобразуется в пустую страницу', async () => {
   const cacheDir = fs.mkdtempSync(path.join(os.tmpdir(), 'dgis-client-'));
   const request = createClient('test-key', {
@@ -85,28 +101,24 @@ test('для поликлиник объединяются только проф
   assert.equal(rubric.id, '225,224,226,112853');
 });
 
-test('импорт читает все страницы, а не только первые 10 объектов', async () => {
-  const pages = [];
-  const items = Array.from({ length: 11 }, (_, index) => branch(`ph-${index}`, `Аптека ${index}`, `Адрес ${index}`));
-  const request = async (_endpoint, parameters) => {
-    pages.push(Number(parameters.page));
-    const start = (Number(parameters.page) - 1) * 10;
-    return response(items.slice(start, start + 10), items.length);
-  };
+test('область с 11 объектами делится и возвращает все филиалы', async () => {
+  const items = Array.from({ length: 11 }, (_, index) => ({
+    ...branch(`ph-${index}`, `Аптека ${index}`, `Адрес ${index}`),
+    point: { lon: 30.1 + (index % 4) * 0.15, lat: 59.1 + Math.floor(index / 4) * 0.2 },
+  }));
   const imported = await fetchDistrictCategory(
     feature,
     { districtId: 'district-1', regionId: '38' },
     { id: 'rubric-ph', name: 'аптеки' },
     'pharmacy',
-    request,
+    requestWithinPolygons(items),
     { log: () => {}, districts },
   );
   assert.equal(imported.facilities.length, 11);
-  assert.deepEqual(pages, [1, 2]);
 });
 
-test('повторяющаяся страница не выдаётся за полный импорт', async () => {
-  const request = async () => response([branch('same', 'Ригла', 'Адрес')], 11);
+test('неполная страница на минимальной глубине не выдаётся за полный импорт', async () => {
+  const request = async () => response([], 1);
   await assert.rejects(
     fetchDistrictCategory(
       feature,
@@ -114,9 +126,9 @@ test('повторяющаяся страница не выдаётся за п�
       { id: 'rubric-ph', name: 'аптеки' },
       'pharmacy',
       request,
-      { log: () => {}, districts },
+      { log: () => {}, districts, depth: 12 },
     ),
-    /неполная или повторяющаяся пагинация/,
+    /неполная страница/,
   );
 });
 
@@ -142,30 +154,13 @@ test('область с более чем 50 объектами делится �
     ...branch(`ph-${index}`, `Аптека ${index}`, `Адрес ${index}`),
     point: { lon: 30.1 + (index % 6) * 0.12, lat: 59.1 + Math.floor(index / 6) * 0.08 },
   }));
-  let requests = 0;
-  const request = async (_endpoint, parameters) => {
-    requests++;
-    const coordinates = [...parameters.polygon.matchAll(/(\d+\.\d+) (\d+\.\d+)/g)]
-      .map((match) => ({ lon: Number(match[1]), lat: Number(match[2]) }));
-    const minLon = Math.min(...coordinates.map((point) => point.lon));
-    const maxLon = Math.max(...coordinates.map((point) => point.lon));
-    const minLat = Math.min(...coordinates.map((point) => point.lat));
-    const maxLat = Math.max(...coordinates.map((point) => point.lat));
-    const inside = items.filter((item) => (
-      item.point.lon >= minLon && item.point.lon <= maxLon
-      && item.point.lat >= minLat && item.point.lat <= maxLat
-    ));
-    const start = (Number(parameters.page) - 1) * 10;
-    return response(inside.slice(start, start + 10), inside.length);
-  };
   const imported = await fetchDistrictCategory(
     feature,
     { districtId: 'district-1', regionId: '38' },
     { id: 'rubric-ph', name: 'аптеки' },
     'pharmacy',
-    request,
+    requestWithinPolygons(items),
     { log: () => {}, districts },
   );
   assert.equal(imported.facilities.length, 51);
-  assert.ok(requests >= 5);
 });

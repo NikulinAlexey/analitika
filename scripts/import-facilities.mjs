@@ -16,7 +16,6 @@ const API_ROOT = 'https://catalog.api.2gis.com';
 const CACHE_DIR = path.join(ROOT, '.cache', '2gis');
 const PAGE_SIZE = 10;
 const MAX_PAGE = 5;
-const MAX_RESULTS = PAGE_SIZE * MAX_PAGE;
 const MAX_SPLIT_DEPTH = 12;
 const CATEGORY_QUERIES = { pharmacy: 'аптеки', clinic: 'поликлиники' };
 const FIELDS = [
@@ -203,69 +202,52 @@ export async function fetchDistrictCategory(feature, reference, rubric, type, re
   if (!districts) throw new Error('Для проверки координат передайте districts');
   const bounds = options.bounds ?? geometryBounds(feature.geometry);
   const depth = options.depth ?? 0;
+
+  const splitArea = async (reason) => {
+    if (depth >= MAX_SPLIT_DEPTH) {
+      throw new Error(`2GIS: ${reason}; область не может быть разделена, ${feature.properties.name}, ${rubric.name}`);
+    }
+    log(`  ${feature.properties.name} / ${rubric.name}: ${reason}, деление области ${depth}`);
+    const combined = { facilities: new Map(), outside: 0, total: 0 };
+    for (const childBounds of splitBounds(bounds)) {
+      const imported = await fetchDistrictCategory(feature, reference, rubric, type, request, {
+        ...options,
+        bounds: childBounds,
+        depth: depth + 1,
+      });
+      combined.outside += imported.outside;
+      combined.total += imported.total;
+      for (const facility of imported.facilities) combined.facilities.set(facility.sourceId, facility);
+    }
+    return { facilities: [...combined.facilities.values()], outside: combined.outside, total: combined.total };
+  };
+
+  const payload = await request('/3.0/items', {
+    rubric_id: rubric.id,
+    region_id: reference.regionId,
+    polygon: boundsPolygon(bounds),
+    type: 'branch',
+    page: '1',
+    page_size: String(PAGE_SIZE),
+    fields: FIELDS,
+  });
+  const items = payload.result?.items ?? [];
+  const total = Number(payload.result?.total ?? items.length);
+  if (total > PAGE_SIZE) return splitArea(`в области ${total} объектов`);
+  if (items.length < total) return splitArea(`неполная страница: ${items.length} из ${total}`);
+
   const facilities = new Map();
-  const rawItemIds = new Set();
-  let page = 1;
-  let fetched = 0;
-  let total = Infinity;
   let outside = 0;
-  while (fetched < total) {
-    const payload = await request('/3.0/items', {
-      rubric_id: rubric.id,
-      region_id: reference.regionId,
-      polygon: boundsPolygon(bounds),
-      type: 'branch',
-      page: String(page),
-      page_size: String(PAGE_SIZE),
-      fields: FIELDS,
-    });
-    const items = payload.result?.items ?? [];
-    total = Number(payload.result?.total ?? items.length);
-
-    if (page === 1 && total > MAX_RESULTS) {
-      if (depth >= MAX_SPLIT_DEPTH) {
-        throw new Error(`2GIS: более ${MAX_RESULTS} объектов в минимальной области, ${feature.properties.name}, ${rubric.name}`);
-      }
-      const combined = { facilities: new Map(), outside: 0, total: 0 };
-      for (const childBounds of splitBounds(bounds)) {
-        const imported = await fetchDistrictCategory(feature, reference, rubric, type, request, {
-          ...options,
-          bounds: childBounds,
-          depth: depth + 1,
-        });
-        combined.outside += imported.outside;
-        combined.total += imported.total;
-        for (const facility of imported.facilities) combined.facilities.set(facility.sourceId, facility);
-      }
-      return { facilities: [...combined.facilities.values()], outside: combined.outside, total: combined.total };
+  for (const item of items) {
+    const facility = facilityFromItem(item, type, districts);
+    if (!facility) continue;
+    if (facility.outside) {
+      outside++;
+      continue;
     }
-
-    if (!items.length && fetched < total) {
-      throw new Error(`2GIS: пустая страница ${page} при total=${total}, ${feature.properties.name}, ${rubric.name}`);
-    }
-    let newRawItems = 0;
-    for (const item of items) {
-      if (item.id && !rawItemIds.has(String(item.id))) {
-        rawItemIds.add(String(item.id));
-        newRawItems++;
-      }
-      const facility = facilityFromItem(item, type, districts);
-      if (!facility) continue;
-      if (facility.outside) {
-        outside++;
-        continue;
-      }
-      facilities.set(facility.sourceId, facility);
-    }
-    fetched += items.length;
-    log(`  ${feature.properties.name} / ${rubric.name}: область ${depth}, страница ${page}, получено ${items.length}, объектов ${facilities.size}/${total}`);
-    if (fetched < total && (items.length < PAGE_SIZE || newRawItems === 0)) {
-      throw new Error(`2GIS: неполная или повторяющаяся пагинация, ${feature.properties.name}, ${rubric.name}, страница ${page}`);
-    }
-    if (items.length < PAGE_SIZE) break;
-    page++;
-    if (page > MAX_PAGE) throw new Error(`2GIS: превышен лимит страниц для ${feature.properties.name}, ${rubric.name}`);
+    facilities.set(facility.sourceId, facility);
   }
+  log(`  ${feature.properties.name} / ${rubric.name}: область ${depth}, получено ${items.length}, объектов ${facilities.size}`);
   return { facilities: [...facilities.values()], outside, total };
 }
 
