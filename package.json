@@ -11,7 +11,7 @@
     "preview": "vite preview",
     "convert": "node scripts/convert.mjs && node scripts/audit.mjs",
     "audit": "node scripts/audit.mjs",
-    "facilities:import": "node scripts/import-facilities.mjs",
+    "facilities:import": "node scripts/run-facilities-import.mjs",
     "districts:import": "node scripts/import-districts.mjs",
     "test": "node --test tests/*.test.mjs"
   },
