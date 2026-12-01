@@ -224,7 +224,6 @@ export async function fetchDistrictCategory(feature, reference, rubric, type, re
 
   const payload = await request('/3.0/items', {
     rubric_id: rubric.id,
-    region_id: reference.regionId,
     polygon: boundsPolygon(bounds),
     type: 'branch',
     page: '1',
@@ -253,26 +252,25 @@ export async function fetchDistrictCategory(feature, reference, rubric, type, re
 
 export async function importFacilityRegistry(request, districts, options = {}) {
   const log = options.log ?? console.log;
+  if (!districts.features.length) throw new Error('Пустой список районов');
   const facilities = new Map();
-  const rubricCache = new Map();
   const coverage = [];
+  const rubricReference = await resolveDistrictReference(districts.features[0], request);
+  const rubrics = {};
+  for (const type of ['pharmacy', 'clinic']) {
+    rubrics[type] = await resolveRubric(type, rubricReference.regionId, request);
+  }
   let outside = 0;
 
-  for (const feature of districts.features) {
-    const reference = await resolveDistrictReference(feature, request);
+  for (const [index, feature] of districts.features.entries()) {
     coverage.push({
       district: feature.properties.name,
       region: feature.properties.region,
-      districtId: reference.districtId,
-      regionId: reference.regionId,
+      districtId: index === 0 ? rubricReference.districtId : null,
+      regionId: rubricReference.regionId,
     });
     for (const type of ['pharmacy', 'clinic']) {
-      const rubricKey = `${reference.regionId}|${type}`;
-      if (!rubricCache.has(rubricKey)) {
-        rubricCache.set(rubricKey, await resolveRubric(type, reference.regionId, request));
-      }
-      const rubric = rubricCache.get(rubricKey);
-      const imported = await fetchDistrictCategory(feature, reference, rubric, type, request, { log, districts });
+      const imported = await fetchDistrictCategory(feature, rubricReference, rubrics[type], type, request, { log, districts });
       outside += imported.outside;
       for (const facility of imported.facilities) {
         const previous = facilities.get(facility.sourceId);

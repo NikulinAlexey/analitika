@@ -84,7 +84,7 @@ test('mock-импорт получает обе рубрики и строит �
   assert.equal(imported.facilities.find((item) => item.sourceId === 'ph-1').id, facilityIdFromSource('pharmacy', 'ph-1'));
   assert.equal(imported.coverage[0].districtId, 'district-1');
   assert.ok(calls.filter((call) => call.endpoint === '/3.0/items').every((call) => (
-    call.parameters.polygon.startsWith('POLYGON((') && call.parameters.region_id === '38'
+    call.parameters.polygon.startsWith('POLYGON((')
   )));
 });
 
