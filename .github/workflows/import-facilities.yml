@@ -1,0 +1,82 @@
+name: Import 2GIS facility registry
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - .github/workflows/import-facilities.yml
+      - src/data/facility-links.manual.json
+
+permissions:
+  contents: write
+
+concurrency:
+  group: facility-registry-import
+  cancel-in-progress: false
+
+jobs:
+  import-and-verify:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Check required secrets
+        env:
+          DGIS_API_KEY: ${{ secrets.DGIS_API_KEY }}
+          ACCESS_PIN: ${{ secrets.ACCESS_PIN }}
+        run: |
+          if [ -z "${DGIS_API_KEY}" ]; then
+            echo "::error::Repository secret DGIS_API_KEY is missing or empty"
+            exit 1
+          fi
+          if [ -z "${ACCESS_PIN}" ]; then
+            echo "::error::Repository secret ACCESS_PIN is missing or empty"
+            exit 1
+          fi
+
+      - name: Import all facilities from 2GIS
+        env:
+          DGIS_API_KEY: ${{ secrets.DGIS_API_KEY }}
+        run: npm run facilities:import
+
+      - name: Run importer and matching tests
+        run: npm test
+
+      - name: Convert sales and audit the imported registry
+        env:
+          ACCESS_PIN: ${{ secrets.ACCESS_PIN }}
+        run: npm run convert
+
+      - name: Build the application
+        env:
+          VITE_DGIS_MAPGL_KEY: ${{ secrets.VITE_DGIS_MAPGL_KEY }}
+        run: npm run build
+
+      - name: Publish a review branch
+        id: publish
+        run: |
+          branch="automation/2gis-import-${GITHUB_RUN_ID}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B "${branch}"
+          git add public/data/objects.json public/data/sales.enc.json
+          git add -f reports/facility-matching.json reports/facility-matching.md
+          if git diff --cached --quiet; then
+            echo "::error::Import produced no data changes to review"
+            exit 1
+          fi
+          git commit -m "Обновляет справочник 2GIS и продажи (проверка ${GITHUB_RUN_ID})"
+          git push origin "${branch}"
+          echo "preview_branch=${branch}" >> "${GITHUB_OUTPUT}"
