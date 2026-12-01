@@ -38,7 +38,8 @@ function requestWithinPolygons(items) {
       item.point.lon >= minLon && item.point.lon <= maxLon
       && item.point.lat >= minLat && item.point.lat <= maxLat
     ));
-    return response(inside.slice(0, 10), inside.length);
+    const page = Number(parameters.page ?? 1);
+    return response(inside.slice((page - 1) * 10, page * 10), inside.length);
   };
 }
 
@@ -101,7 +102,7 @@ test('для поликлиник объединяются только проф
   assert.equal(rubric.id, '225,224,226,112853');
 });
 
-test('область с 11 объектами делится и возвращает все филиалы', async () => {
+test('область с 11 объектами читается двумя страницами без потерь', async () => {
   const items = Array.from({ length: 11 }, (_, index) => ({
     ...branch(`ph-${index}`, `Аптека ${index}`, `Адрес ${index}`),
     point: { lon: 30.1 + (index % 4) * 0.15, lat: 59.1 + Math.floor(index / 4) * 0.2 },
@@ -112,6 +113,28 @@ test('область с 11 объектами делится и возвраща
     { id: 'rubric-ph', name: 'аптеки' },
     'pharmacy',
     requestWithinPolygons(items),
+    { log: () => {}, districts },
+  );
+  assert.equal(imported.facilities.length, 11);
+});
+
+test('повторяющаяся страница вызывает деление области вместо потери данных', async () => {
+  const items = Array.from({ length: 11 }, (_, index) => ({
+    ...branch(`repeat-${index}`, `Аптека ${index}`, `Адрес ${index}`),
+    point: { lon: 30.1 + (index % 4) * 0.15, lat: 59.1 + Math.floor(index / 4) * 0.2 },
+  }));
+  const paginated = requestWithinPolygons(items);
+  const request = async (endpoint, parameters) => (
+    parameters.page === '2'
+      ? response(items.slice(0, 10), items.length)
+      : paginated(endpoint, parameters)
+  );
+  const imported = await fetchDistrictCategory(
+    feature,
+    { districtId: 'district-1', regionId: '38' },
+    { id: 'rubric-ph', name: 'аптеки' },
+    'pharmacy',
+    request,
     { log: () => {}, districts },
   );
   assert.equal(imported.facilities.length, 11);

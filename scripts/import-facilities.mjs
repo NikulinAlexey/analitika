@@ -222,18 +222,38 @@ export async function fetchDistrictCategory(feature, reference, rubric, type, re
     return { facilities: [...combined.facilities.values()], outside: combined.outside, total: combined.total };
   };
 
-  const payload = await request('/3.0/items', {
+  const fetchPage = (page) => request('/3.0/items', {
     rubric_id: rubric.id,
     polygon: boundsPolygon(bounds),
     type: 'branch',
-    page: '1',
+    page: String(page),
     page_size: String(PAGE_SIZE),
     fields: FIELDS,
   });
-  const items = payload.result?.items ?? [];
-  const total = Number(payload.result?.total ?? items.length);
-  if (total > PAGE_SIZE) return splitArea(`в области ${total} объектов`);
-  if (items.length < total) return splitArea(`неполная страница: ${items.length} из ${total}`);
+  const firstPayload = await fetchPage(1);
+  const firstItems = firstPayload.result?.items ?? [];
+  const total = Number(firstPayload.result?.total ?? firstItems.length);
+  if (total > MAX_PAGE * PAGE_SIZE) return splitArea(`в области ${total} объектов`);
+
+  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const items = [];
+  const sourceIds = new Set();
+  for (let page = 1; page <= pageCount; page++) {
+    const payload = page === 1 ? firstPayload : await fetchPage(page);
+    const pageItems = payload.result?.items ?? [];
+    const expectedSize = Math.min(PAGE_SIZE, total - (page - 1) * PAGE_SIZE);
+    if (pageItems.length !== expectedSize) {
+      return splitArea(`неполная страница ${page}: ${pageItems.length} из ${expectedSize}`);
+    }
+    for (const item of pageItems) {
+      if (item.id && sourceIds.has(String(item.id))) {
+        return splitArea(`повтор sourceId ${item.id} на странице ${page}`);
+      }
+      if (item.id) sourceIds.add(String(item.id));
+      items.push(item);
+    }
+  }
+  if (items.length !== total) return splitArea(`неполная выборка: ${items.length} из ${total}`);
 
   const facilities = new Map();
   let outside = 0;
