@@ -36,7 +36,8 @@ export function facilityInputMarkers(facilities: Facility[], callbacks: Callback
     coordinates: [facility.lon, facility.lat],
     html: facilityButton(facility, callbacks),
     anchor: [22, 22],
-    preventMapInteractions: true,
+    // Pinch/drag, начатые на HTML-маркере, должны обрабатываться картой.
+    preventMapInteractions: false,
     userData: { facilityId: facility.id },
   }));
 }
@@ -51,7 +52,8 @@ export function createFacilityClusterer(map: MapGLMap, onSelect: (id: string) =>
       button.className = 'mapgl-cluster';
       button.setAttribute('aria-label', `Приблизить к ${count} объектам`);
       button.textContent = String(count);
-      return { type: 'html', html: button, anchor: [22, 22], preventMapInteractions: true };
+      // Кластер также не должен перехватывать мобильный pinch/drag у карты.
+      return { type: 'html', html: button, anchor: [22, 22], preventMapInteractions: false };
     },
   });
   clusterer.on('click', (event: ClustererPointerEvent) => {
@@ -84,7 +86,8 @@ export function createSelectedFacilityMarker(
     html: button,
     anchor: [22, 22],
     zIndex: 20,
-    preventMapInteractions: true,
+    // Pinch/drag, начатые на HTML-маркере, должны обрабатываться картой.
+    preventMapInteractions: false,
     userData: { facilityId: facility.id },
   });
 }
