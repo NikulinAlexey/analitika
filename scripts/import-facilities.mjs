@@ -3,7 +3,7 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { DISTRICTS_PATH, OBJECTS_PATH, ROOT, readSalesFiles, selectTakenRecords } from './lib/sales-source.mjs';
+import { OBJECTS_PATH, ROOT, readSalesFiles, selectTakenRecords } from './lib/sales-source.mjs';
 import {
   facilityIdFromSource,
   normalizeDistrictName,
@@ -11,13 +11,27 @@ import {
 } from './lib/facility-registry.mjs';
 import { districtAtLonLat, pointInGeometry } from './lib/district-geo.mjs';
 import { matchFacilitiesToSales, writeFacilityMatchReport } from './lib/facility-matching.mjs';
+import {
+  assertImportEnabled,
+  categoriesFromArgs,
+  dataPath,
+  districtQuery,
+  filterDistrictsForRegion,
+  recordInRegion,
+  regionFromArgs,
+  regionsConfig,
+  reportPaths,
+  subjectsByArea,
+} from './lib/regions.mjs';
 
 const API_ROOT = 'https://catalog.api.2gis.com';
 const CACHE_DIR = path.join(ROOT, '.cache', '2gis');
 const PAGE_SIZE = 10;
 const MAX_PAGE = 5;
 const MAX_SPLIT_DEPTH = 12;
-const CATEGORY_QUERIES = { pharmacy: 'аптеки', clinic: 'поликлиники' };
+const CATEGORY_QUERIES = Object.fromEntries(
+  Object.entries(regionsConfig.categories).map(([type, category]) => [type, category.query]),
+);
 const FIELDS = [
   'items.point',
   'items.full_address_name',
@@ -56,11 +70,6 @@ export function createClient(apiKey, options = {}) {
   };
 }
 
-function districtQuery(feature) {
-  const { name, region } = feature.properties;
-  return region === 'spb' ? `${name} район, Санкт-Петербург` : `${name}, Ленинградская область`;
-}
-
 function districtCandidates(payload, feature) {
   const target = normalizeDistrictName(feature.properties.name);
   const result = new Map();
@@ -92,9 +101,9 @@ function districtCandidates(payload, feature) {
   return [...result.values()];
 }
 
-export async function resolveDistrictReference(feature, request) {
+export async function resolveDistrictReference(feature, request, options = {}) {
   const payload = await request('/3.0/items/geocode', {
-    q: districtQuery(feature),
+    q: options.query ?? `${feature.properties.name}, ${feature.properties.region}`,
     page_size: '10',
     fields: 'items.point,items.adm_div,items.region_id',
   });
@@ -108,8 +117,9 @@ export async function resolveDistrictReference(feature, request) {
   return candidates[0];
 }
 
-export async function resolveRubric(type, regionId, request) {
-  const query = CATEGORY_QUERIES[type];
+export async function resolveRubric(type, regionId, request, options = {}) {
+  const query = options.query ?? CATEGORY_QUERIES[type];
+  if (!query) throw new Error(`Неизвестная категория объектов: ${type}`);
   const availableItems = [];
   for (let page = 1; page <= MAX_PAGE; page++) {
     const payload = await request('/2.0/catalog/rubric/search', {
@@ -273,12 +283,18 @@ export async function fetchDistrictCategory(feature, reference, rubric, type, re
 export async function importFacilityRegistry(request, districts, options = {}) {
   const log = options.log ?? console.log;
   if (!districts.features.length) throw new Error('Пустой список районов');
+  const types = options.types ?? ['pharmacy', 'clinic'];
+  if (!types.length) throw new Error('Не выбраны категории импорта');
   const facilities = new Map();
   const coverage = [];
-  const rubricReference = await resolveDistrictReference(districts.features[0], request);
+  const rubricReference = await resolveDistrictReference(districts.features[0], request, {
+    query: options.referenceQuery,
+  });
   const rubrics = {};
-  for (const type of ['pharmacy', 'clinic']) {
-    rubrics[type] = await resolveRubric(type, rubricReference.regionId, request);
+  for (const type of types) {
+    rubrics[type] = await resolveRubric(type, rubricReference.regionId, request, {
+      query: options.categoryQueries?.[type],
+    });
   }
   let outside = 0;
 
@@ -289,7 +305,7 @@ export async function importFacilityRegistry(request, districts, options = {}) {
       districtId: index === 0 ? rubricReference.districtId : null,
       regionId: rubricReference.regionId,
     });
-    for (const type of ['pharmacy', 'clinic']) {
+    for (const type of types) {
       const imported = await fetchDistrictCategory(feature, rubricReference, rubrics[type], type, request, { log, districts });
       outside += imported.outside;
       for (const facility of imported.facilities) {
@@ -329,34 +345,53 @@ export function validateImportedFacilities(facilities, districts) {
   }
 }
 
-function writeObjects(facilities) {
-  const temporary = `${OBJECTS_PATH}.tmp`;
+function writeObjects(facilities, objectsPath = OBJECTS_PATH) {
+  fs.mkdirSync(path.dirname(objectsPath), { recursive: true });
+  const temporary = `${objectsPath}.tmp`;
   fs.writeFileSync(temporary, `${JSON.stringify(facilities, null, 2)}\n`);
-  fs.renameSync(temporary, OBJECTS_PATH);
+  fs.renameSync(temporary, objectsPath);
 }
 
 export async function main() {
+  const region = regionFromArgs('spb-lo');
+  assertImportEnabled(region);
+  const types = categoriesFromArgs();
   const apiKey = process.env.DGIS_API_KEY;
   if (!apiKey) {
     throw new Error('Для импорта задайте DGIS_API_KEY в окружении Node. Текущий objects.json не изменён.');
   }
-  const districts = JSON.parse(fs.readFileSync(DISTRICTS_PATH, 'utf8'));
-  const { taken } = selectTakenRecords(readSalesFiles());
-  const manualLinks = readManualLinks();
-  const request = createClient(apiKey);
+  const objectsPath = dataPath(region, 'objects');
+  const districtsPath = dataPath(region, 'districts');
+  const allDistricts = JSON.parse(fs.readFileSync(districtsPath, 'utf8'));
+  const districts = filterDistrictsForRegion(allDistricts, region);
+  if (!districts.features.length) throw new Error(`В GeoJSON нет районов региона ${region.code}`);
+  const { taken: allTaken } = selectTakenRecords(readSalesFiles(dataPath(region, 'raw')));
+  const taken = allTaken.filter((record) => recordInRegion(record, region));
+  const manualLinksPath = path.resolve(ROOT, region.import.manualLinks ?? 'src/data/facility-links.manual.json');
+  const manualLinks = readManualLinks(manualLinksPath);
+  const request = createClient(apiKey, { cacheDir: path.join(CACHE_DIR, region.code) });
+  const reports = reportPaths(region);
 
-  console.log('Импорт полного справочника 2GIS: аптеки и поликлиники, все районы СПб и ЛО.');
-  const imported = await importFacilityRegistry(request, districts);
-  const matched = matchFacilitiesToSales(taken, imported.facilities, { manualLinks, districts });
+  console.log(`Импорт 2GIS: ${region.name}; категории: ${types.map((type) => regionsConfig.categories[type].label).join(', ')}.`);
+  const imported = await importFacilityRegistry(request, districts, {
+    types,
+    categoryQueries: CATEGORY_QUERIES,
+    referenceQuery: region.import.referenceQuery ?? districtQuery(districts.features[0], region),
+  });
+  const matched = matchFacilitiesToSales(taken, imported.facilities, {
+    manualLinks,
+    districts,
+    subjectsByRegion: subjectsByArea(region),
+  });
   validateImportedFacilities(matched.facilities, districts);
-  writeObjects(matched.facilities);
-  const paths = writeFacilityMatchReport(matched.report);
+  writeObjects(matched.facilities, objectsPath);
+  const paths = writeFacilityMatchReport(matched.report, reports);
 
-  console.log(`\nЗаписано: ${path.relative(ROOT, OBJECTS_PATH)}`);
+  console.log(`\nЗаписано: ${path.relative(ROOT, objectsPath)}`);
   console.log(`Аптек: ${matched.report.summary.pharmacies}; поликлиник: ${matched.report.summary.clinics}; вне районов: ${imported.outside}`);
   console.log(`Excel: автоматически ${matched.report.summary.auto}, вручную ${matched.report.summary.manual}, спорных ${matched.report.summary.ambiguous}, без совпадения ${matched.report.summary.unmatched}`);
   console.log(`Отчёты: ${path.relative(ROOT, paths.markdownPath)}, ${path.relative(ROOT, paths.jsonPath)}`);
-  console.log('Проверьте отчёт, затем выполните npm run convert и npm run audit.');
+  console.log(`Проверьте отчёт, затем выполните npm run convert -- --region=${region.code}.`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
