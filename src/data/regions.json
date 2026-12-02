@@ -1,0 +1,426 @@
+{
+  "defaultRegion": "all",
+  "categories": {
+    "pharmacy": {
+      "label": "Аптеки",
+      "query": "аптеки"
+    },
+    "clinic": {
+      "label": "Поликлиники",
+      "query": "поликлиники"
+    }
+  },
+  "defaults": {
+    "subtitle": "Региональная аналитика",
+    "data": {
+      "raw": "src/rawData",
+      "districts": "data/districts.geojson",
+      "objects": "data/objects.json",
+      "sales": "data/sales.enc.json"
+    }
+  },
+  "regions": [
+    {
+      "code": "all",
+      "name": "Все регионы",
+      "shortName": "Все регионы",
+      "subtitle": "Северо-Западный федеральный округ",
+      "subjects": [],
+      "mapSubjects": [
+        "Санкт-Петербург",
+        "Ленинградская область"
+      ],
+      "areaCodes": [],
+      "areaNames": {
+        "spb": "Санкт-Петербург",
+        "lo": "Ленинградская область"
+      },
+      "map": {
+        "enabled": true,
+        "center": [
+          30.315,
+          59.94
+        ],
+        "zoom": 9.5,
+        "minZoom": 7
+      },
+      "areaSubjects": {
+        "spb": [
+          "Санкт-Петербург"
+        ],
+        "lo": [
+          "Ленинградская область"
+        ]
+      }
+    },
+    {
+      "code": "spb-lo",
+      "name": "Санкт-Петербург и Ленинградская область",
+      "shortName": "СПб + ЛО",
+      "subtitle": "Санкт-Петербург и Ленинградская область",
+      "subjects": [
+        "Санкт-Петербург",
+        "Ленинградская область"
+      ],
+      "mapSubjects": [
+        "Санкт-Петербург",
+        "Ленинградская область"
+      ],
+      "areaCodes": [],
+      "areaNames": {
+        "spb": "Санкт-Петербург",
+        "lo": "Ленинградская область"
+      },
+      "map": {
+        "enabled": true,
+        "center": [
+          30.315,
+          59.94
+        ],
+        "zoom": 9.5,
+        "minZoom": 7
+      },
+      "import": {
+        "enabled": true,
+        "referenceQuery": "Адмиралтейский район, Санкт-Петербург",
+        "districtQueries": {
+          "spb": "{district} район, {area}",
+          "lo": "{district}, {area}"
+        },
+        "manualLinks": "src/data/facility-links.manual.json",
+        "reports": {
+          "json": "reports/facility-matching.json",
+          "markdown": "reports/facility-matching.md"
+        }
+      },
+      "areaSubjects": {
+        "spb": [
+          "Санкт-Петербург"
+        ],
+        "lo": [
+          "Ленинградская область"
+        ]
+      }
+    },
+    {
+      "code": "spb",
+      "name": "Санкт-Петербург",
+      "shortName": "СПб",
+      "subtitle": "Санкт-Петербург",
+      "subjects": [
+        "Санкт-Петербург"
+      ],
+      "mapSubjects": [
+        "Санкт-Петербург"
+      ],
+      "areaCodes": [
+        "spb"
+      ],
+      "areaNames": {
+        "spb": "Санкт-Петербург"
+      },
+      "map": {
+        "enabled": true,
+        "center": [
+          30.315,
+          59.94
+        ],
+        "zoom": 10,
+        "minZoom": 8
+      },
+      "areaSubjects": {
+        "spb": [
+          "Санкт-Петербург"
+        ]
+      }
+    },
+    {
+      "code": "lo",
+      "name": "Ленинградская область",
+      "shortName": "ЛО",
+      "subtitle": "Ленинградская область",
+      "subjects": [
+        "Ленинградская область"
+      ],
+      "mapSubjects": [
+        "Ленинградская область"
+      ],
+      "areaCodes": [
+        "lo"
+      ],
+      "areaNames": {
+        "lo": "Ленинградская область"
+      },
+      "map": {
+        "enabled": true,
+        "center": [
+          30.4,
+          59.7
+        ],
+        "zoom": 7.5,
+        "minZoom": 6
+      },
+      "areaSubjects": {
+        "lo": [
+          "Ленинградская область"
+        ]
+      }
+    },
+    {
+      "code": "arkhangelsk",
+      "name": "Архангельская область",
+      "shortName": "Архангельская",
+      "subtitle": "Архангельская область",
+      "subjects": [
+        "Архангельская область"
+      ],
+      "mapSubjects": [
+        "Архангельская область"
+      ],
+      "areaCodes": [
+        "arkhangelsk"
+      ],
+      "areaNames": {
+        "arkhangelsk": "Архангельская область"
+      },
+      "map": {
+        "enabled": false,
+        "center": [
+          40.54,
+          64.54
+        ],
+        "zoom": 5.5,
+        "minZoom": 4
+      },
+      "areaSubjects": {
+        "arkhangelsk": [
+          "Архангельская область"
+        ]
+      }
+    },
+    {
+      "code": "kaliningrad",
+      "name": "Калининградская область",
+      "shortName": "Калининградская",
+      "subtitle": "Калининградская область",
+      "subjects": [
+        "Калининградская область"
+      ],
+      "mapSubjects": [
+        "Калининградская область"
+      ],
+      "areaCodes": [
+        "kaliningrad"
+      ],
+      "areaNames": {
+        "kaliningrad": "Калининградская область"
+      },
+      "map": {
+        "enabled": false,
+        "center": [
+          21.5,
+          54.8
+        ],
+        "zoom": 7,
+        "minZoom": 5
+      },
+      "areaSubjects": {
+        "kaliningrad": [
+          "Калининградская область"
+        ]
+      }
+    },
+    {
+      "code": "pskov",
+      "name": "Псковская область",
+      "shortName": "Псковская",
+      "subtitle": "Псковская область",
+      "subjects": [
+        "Псковская область"
+      ],
+      "mapSubjects": [
+        "Псковская область"
+      ],
+      "areaCodes": [
+        "pskov"
+      ],
+      "areaNames": {
+        "pskov": "Псковская область"
+      },
+      "map": {
+        "enabled": false,
+        "center": [
+          29.2,
+          57.3
+        ],
+        "zoom": 6.5,
+        "minZoom": 4
+      },
+      "areaSubjects": {
+        "pskov": [
+          "Псковская область"
+        ]
+      }
+    },
+    {
+      "code": "karelia",
+      "name": "Республика Карелия",
+      "shortName": "Карелия",
+      "subtitle": "Республика Карелия",
+      "subjects": [
+        "Республика Карелия"
+      ],
+      "mapSubjects": [
+        "Республика Карелия"
+      ],
+      "areaCodes": [
+        "karelia"
+      ],
+      "areaNames": {
+        "karelia": "Республика Карелия"
+      },
+      "map": {
+        "enabled": false,
+        "center": [
+          32.0,
+          63.0
+        ],
+        "zoom": 5,
+        "minZoom": 4
+      },
+      "areaSubjects": {
+        "karelia": [
+          "Республика Карелия"
+        ]
+      }
+    },
+    {
+      "code": "komi",
+      "name": "Республика Коми",
+      "shortName": "Коми",
+      "subtitle": "Республика Коми",
+      "subjects": [
+        "Республика Коми"
+      ],
+      "mapSubjects": [
+        "Республика Коми"
+      ],
+      "areaCodes": [
+        "komi"
+      ],
+      "areaNames": {
+        "komi": "Республика Коми"
+      },
+      "map": {
+        "enabled": false,
+        "center": [
+          54.0,
+          64.0
+        ],
+        "zoom": 4.5,
+        "minZoom": 3
+      },
+      "areaSubjects": {
+        "komi": [
+          "Республика Коми"
+        ]
+      }
+    },
+    {
+      "code": "murmansk",
+      "name": "Мурманская область",
+      "shortName": "Мурманская",
+      "subtitle": "Мурманская область",
+      "subjects": [
+        "Мурманская область"
+      ],
+      "mapSubjects": [
+        "Мурманская область"
+      ],
+      "areaCodes": [
+        "murmansk"
+      ],
+      "areaNames": {
+        "murmansk": "Мурманская область"
+      },
+      "map": {
+        "enabled": false,
+        "center": [
+          33.0,
+          68.0
+        ],
+        "zoom": 5,
+        "minZoom": 4
+      },
+      "areaSubjects": {
+        "murmansk": [
+          "Мурманская область"
+        ]
+      }
+    },
+    {
+      "code": "novgorod",
+      "name": "Новгородская область",
+      "shortName": "Новгородская",
+      "subtitle": "Новгородская область",
+      "subjects": [
+        "Новгородская область"
+      ],
+      "mapSubjects": [
+        "Новгородская область"
+      ],
+      "areaCodes": [
+        "novgorod"
+      ],
+      "areaNames": {
+        "novgorod": "Новгородская область"
+      },
+      "map": {
+        "enabled": false,
+        "center": [
+          32.0,
+          58.5
+        ],
+        "zoom": 6,
+        "minZoom": 4
+      },
+      "areaSubjects": {
+        "novgorod": [
+          "Новгородская область"
+        ]
+      }
+    },
+    {
+      "code": "nenets",
+      "name": "Ненецкий автономный округ",
+      "shortName": "НАО",
+      "subtitle": "Ненецкий автономный округ",
+      "subjects": [
+        "Ненецкий автономный округ"
+      ],
+      "mapSubjects": [
+        "Ненецкий автономный округ"
+      ],
+      "areaCodes": [
+        "nenets"
+      ],
+      "areaNames": {
+        "nenets": "Ненецкий автономный округ"
+      },
+      "map": {
+        "enabled": false,
+        "center": [
+          54.0,
+          68.0
+        ],
+        "zoom": 4.5,
+        "minZoom": 3
+      },
+      "areaSubjects": {
+        "nenets": [
+          "Ненецкий автономный округ"
+        ]
+      }
+    }
+  ]
+}

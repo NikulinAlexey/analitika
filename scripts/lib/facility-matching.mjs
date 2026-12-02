@@ -13,21 +13,25 @@ export const MATCH_REPORT_DIR = path.join(ROOT, 'reports');
 export const MATCH_REPORT_JSON = path.join(MATCH_REPORT_DIR, 'facility-matching.json');
 export const MATCH_REPORT_MD = path.join(MATCH_REPORT_DIR, 'facility-matching.md');
 
-function regionForRecord(record) {
+function regionForRecord(record, subjectsByRegion = {}) {
   const subject = norm(record.sub).toLowerCase().replaceAll('ё', 'е');
+  for (const [region, subjects] of Object.entries(subjectsByRegion)) {
+    if (subjects.some((item) => norm(item).toLowerCase().replaceAll('ё', 'е') === subject)) return region;
+  }
+  // Обратная совместимость для вызовов без конфигурации региона.
   if (subject.includes('санкт-петербург')) return 'spb';
   if (subject.includes('ленинградская область')) return 'lo';
   return null;
 }
 
-function addParticipantRecord(participant, record, districts) {
+function addParticipantRecord(participant, record, districts, subjectsByRegion) {
   participant.rows += 1;
   participant.packs += record.q ?? 0;
   participant.amount += record.s ?? 0;
   if (record.address) participant.addresses.add(record.address);
   if (record.pt) participant.legalNames.add(record.pt);
   if (record.n && record.n !== 'Others') participant.networks.add(record.n);
-  const region = regionForRecord(record);
+  const region = regionForRecord(record, subjectsByRegion);
   if (region) participant.regions.add(region);
   const district = districts && record.dst
     ? canonicalDistrict(record.dst, districts.features ?? districts, region ?? undefined)
@@ -35,7 +39,7 @@ function addParticipantRecord(participant, record, districts) {
   if (district) participant.districts.add(district);
 }
 
-export function buildSalesParticipants(records, districts = null) {
+export function buildSalesParticipants(records, districts = null, subjectsByRegion = {}) {
   const byKey = new Map();
   const missingKey = [];
   for (const record of records) {
@@ -55,7 +59,7 @@ export function buildSalesParticipants(records, districts = null) {
       regions: new Set(),
       districts: new Set(),
     };
-    addParticipantRecord(participant, record, districts);
+    addParticipantRecord(participant, record, districts, subjectsByRegion);
     byKey.set(matchKey, participant);
   }
   return { participants: [...byKey.values()], missingKey };
@@ -163,7 +167,7 @@ export function matchFacilitiesToSales(records, facilities, options = {}) {
     }
   }
 
-  const { participants, missingKey } = buildSalesParticipants(records, districtFeatures);
+  const { participants, missingKey } = buildSalesParticipants(records, districtFeatures, options.subjectsByRegion);
   const index = candidateIndex(nextFacilities);
   const results = [];
   for (const participant of participants) {

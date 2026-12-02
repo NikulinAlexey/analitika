@@ -128,11 +128,11 @@ export function parseFile(filePath, fileName) {
   };
 }
 
-export function readSalesFiles() {
-  if (!fs.existsSync(RAW_DIR)) throw new Error(`Нет папки ${RAW_DIR}`);
-  const files = fs.readdirSync(RAW_DIR).filter((file) => file.toLowerCase().endsWith('.xlsx')).sort();
-  if (!files.length) throw new Error(`В ${RAW_DIR} нет .xlsx файлов`);
-  return files.map((fileName) => parseFile(path.join(RAW_DIR, fileName), fileName));
+export function readSalesFiles(directory = RAW_DIR) {
+  if (!fs.existsSync(directory)) throw new Error(`Нет папки ${directory}`);
+  const files = fs.readdirSync(directory).filter((file) => file.toLowerCase().endsWith('.xlsx')).sort();
+  if (!files.length) throw new Error(`В ${directory} нет .xlsx файлов`);
+  return files.map((fileName) => parseFile(path.join(directory, fileName), fileName));
 }
 
 export function selectTakenRecords(parsed) {
