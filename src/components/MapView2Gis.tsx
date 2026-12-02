@@ -4,6 +4,7 @@ import { load } from '@2gis/mapgl';
 import type { Clusterer } from '@2gis/mapgl-clusterer';
 import type { HtmlMarker, Map as MapGLMap } from '@2gis/mapgl/types';
 import type { DistrictsData, Facility } from '../types';
+import type { RegionMapConfig } from '../data/regions';
 import { createDistrictLayer } from './map-districts';
 import {
   createFacilityClusterer,
@@ -16,6 +17,7 @@ type MapStatus = 'loading' | 'ready' | 'offline' | 'error' | 'missing-key';
 
 interface Props {
   districts: DistrictsData;
+  view: RegionMapConfig;
   objects: Facility[];
   packsByDistrict: Map<string, number>;
   selected: string | null;
@@ -37,6 +39,7 @@ function initialStatus(apiKey: string | undefined): MapStatus {
 
 export default function MapView2Gis({
   districts,
+  view,
   objects,
   packsByDistrict,
   selected,
@@ -89,9 +92,9 @@ export default function MapView2Gis({
       apiRef.current = api;
       map = new api.Map(containerRef.current, {
         key: apiKey,
-        center: [30.315, 59.94],
-        zoom: 9.5,
-        minZoom: 7,
+        center: view.center,
+        zoom: view.zoom,
+        minZoom: view.minZoom,
         maxZoom: 18,
         pitch: 0,
         rotation: 0,
@@ -130,7 +133,7 @@ export default function MapView2Gis({
       mapRef.current = null;
       apiRef.current = null;
     };
-  }, [apiKey, retry, hideTooltip]);
+  }, [apiKey, retry, hideTooltip, view]);
 
   useEffect(() => {
     const handleOffline = () => setStatus('offline');

@@ -20,6 +20,7 @@ interface Props {
   records: SaleRecord[];
   period: Period;
   periods: string[];
+  regionName?: string;
   onPeriodChange: (period: Period) => void;
   onClose: () => void;
 }

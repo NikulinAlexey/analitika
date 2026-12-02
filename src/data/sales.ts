@@ -8,7 +8,7 @@ interface EncFile {
   data: string; // base64: ciphertext + GCM tag
 }
 
-let cache: { pin: string; records: SaleRecord[] } | null = null;
+const cache = new Map<string, SaleRecord[]>();
 
 function b64ToBytes(b64: string): ArrayBuffer {
   const bin = atob(b64);
@@ -36,16 +36,16 @@ async function deriveKey(pin: string, saltB64: string): Promise<CryptoKey> {
   );
 }
 
-async function fetchEncFile(): Promise<EncFile> {
-  const r = await fetch('data/sales.enc.json');
+async function fetchEncFile(url = 'data/sales.enc.json'): Promise<EncFile> {
+  const r = await fetch(url);
   if (!r.ok) throw new Error(`Не удалось загрузить данные (${r.status})`);
   return (await r.json()) as EncFile;
 }
 
 // Проверка кода: неверный код падает на расшифровке (GCM auth tag). Без кэша.
-export async function verifyPin(pin: string): Promise<boolean> {
+export async function verifyPin(pin: string, url = 'data/sales.enc.json'): Promise<boolean> {
   try {
-    const enc = await fetchEncFile();
+    const enc = await fetchEncFile(url);
     const key = await deriveKey(pin, enc.salt);
     await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(enc.iv) }, key, b64ToBytes(enc.data));
     return true;
@@ -54,15 +54,17 @@ export async function verifyPin(pin: string): Promise<boolean> {
   }
 }
 
-// Загружает и расшифровывает выгрузку продаж. Кэш привязан к коду.
-export async function loadSales(pin: string): Promise<SaleRecord[]> {
-  if (cache && cache.pin === pin) return cache.records;
-  const enc = await fetchEncFile();
+// Загружает и расшифровывает выгрузку продаж. Кэш привязан к коду и региональному файлу.
+export async function loadSales(pin: string, url = 'data/sales.enc.json'): Promise<SaleRecord[]> {
+  const cacheKey = `${pin}:${url}`;
+  const cached = cache.get(cacheKey);
+  if (cached) return cached;
+  const enc = await fetchEncFile(url);
   const key = await deriveKey(pin, enc.salt);
   const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: b64ToBytes(enc.iv) }, key, b64ToBytes(enc.data));
   const file = JSON.parse(new TextDecoder().decode(plain)) as SalesFile;
-  cache = { pin, records: file.records };
-  return cache.records;
+  cache.set(cacheKey, file.records);
+  return file.records;
 }
 
 export function groupSum(

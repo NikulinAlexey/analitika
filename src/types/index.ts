@@ -2,7 +2,7 @@ import type { Feature, FeatureCollection, MultiPolygon, Polygon } from 'geojson'
 
 export interface DistrictProperties {
   name: string;
-  region: 'spb' | 'lo';
+  region: string;
   center: [number, number];
 }
 
@@ -10,7 +10,7 @@ export type DistrictFeature = Feature<Polygon | MultiPolygon, DistrictProperties
 export type DistrictsData = FeatureCollection<Polygon | MultiPolygon, DistrictProperties>;
 
 export type FacilityType = 'pharmacy' | 'clinic';
-export type FacilityRegion = 'spb' | 'lo';
+export type FacilityRegion = string;
 
 export interface Facility {
   id: string;

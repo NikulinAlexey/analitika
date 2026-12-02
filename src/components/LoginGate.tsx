@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { verifyPin } from '../data/sales';
+import { defaultRegionCode, resolveRegion } from '../data/regions';
 
 export const SESSION_KEY = 'analitika.pin';
+const DEFAULT_SALES_URL = resolveRegion(defaultRegionCode).data.sales;
 
 export default function LoginGate({ onSuccess }: { onSuccess: (pin: string) => void }) {
   const [pin, setPin] = useState('');
@@ -13,7 +15,7 @@ export default function LoginGate({ onSuccess }: { onSuccess: (pin: string) => v
     setChecking(true);
     setError('');
     try {
-      if (await verifyPin(value)) {
+      if (await verifyPin(value, DEFAULT_SALES_URL)) {
         sessionStorage.setItem(SESSION_KEY, value);
         onSuccess(value);
         return;

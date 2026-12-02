@@ -19,6 +19,7 @@ interface Props {
   records: SaleRecord[];
   period: Period;
   periods: string[];
+  regionName?: string;
   onPeriodChange: (period: Period) => void;
   onClose: () => void;
 }
@@ -28,6 +29,7 @@ export default function FacilityDetailsContent({
   records,
   period,
   periods,
+  regionName,
   onPeriodChange,
   onClose,
 }: Props) {
@@ -52,7 +54,9 @@ export default function FacilityDetailsContent({
             <MapPin size={16} aria-hidden="true" />
             <span>{facility.address}</span>
           </div>
-          <span className="facility-details__district">{facility.district}{facility.region === 'spb' ? ', Санкт-Петербург' : ''}</span>
+          <span className="facility-details__district">
+            {facility.district}{regionName ? `, ${regionName}` : ''}
+          </span>
         </div>
         <button type="button" className="facility-details__close" onClick={onClose} aria-label="Закрыть карточку объекта">
           <X size={20} />

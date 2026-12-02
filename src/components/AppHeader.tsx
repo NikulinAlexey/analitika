@@ -1,5 +1,6 @@
 import { CalendarDays, LogOut, Menu } from 'lucide-react';
 import type { Period } from '../types/sales';
+import type { RegionDefinition, ResolvedRegion } from '../data/regions';
 import { periodLabel, periodShortLabel } from '../data/periods';
 import { useIsMobile } from '../hooks/use-mobile';
 import {
@@ -18,6 +19,11 @@ interface Props {
   period: Period;
   periods: string[];
   onPeriodChange: (period: Period) => void;
+  region: ResolvedRegion;
+  regions: RegionDefinition[];
+  subtitle: string;
+  mapEnabled: boolean;
+  onRegionChange: (code: string) => void;
   showPharmacies: boolean;
   showClinics: boolean;
   onTogglePharmacies: () => void;
@@ -31,6 +37,11 @@ export default function AppHeader({
   period,
   periods,
   onPeriodChange,
+  region,
+  regions,
+  subtitle,
+  mapEnabled,
+  onRegionChange,
   showPharmacies,
   showClinics,
   onTogglePharmacies,
@@ -49,7 +60,7 @@ export default function AppHeader({
         </span>
         <div>
           <h1>Медицинская аналитика</h1>
-          <p>Северо-Западный федеральный округ</p>
+          <p>{subtitle}</p>
         </div>
       </div>
 
@@ -58,6 +69,20 @@ export default function AppHeader({
           <button type="button" role="tab" aria-selected={tab === 'map'} className={`tab ${tab === 'map' ? 'is-active' : ''}`} onClick={() => onTabChange('map')}>Карта</button>
           <button type="button" role="tab" aria-selected={tab === 'data'} className={`tab ${tab === 'data' ? 'is-active' : ''}`} onClick={() => onTabChange('data')}>Данные</button>
         </div>
+
+        <label className="field topbar__region">
+          <span>Регион</span>
+          <select
+            value={region.code}
+            onChange={(event) => onRegionChange(event.target.value)}
+            className="field__select"
+            aria-label="Регион"
+          >
+            {regions.map((item) => (
+              <option key={item.code} value={item.code}>{isMobile ? item.shortName : item.name}</option>
+            ))}
+          </select>
+        </label>
 
         <label className="field topbar__period">
           <span>Период</span>
@@ -86,7 +111,7 @@ export default function AppHeader({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={7} className="z-[1100] mobile-menu">
               <DropdownMenuLabel>Медицинская аналитика</DropdownMenuLabel>
-              {tab === 'map' && (
+              {tab === 'map' && mapEnabled && (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel>Показывать на карте</DropdownMenuLabel>
