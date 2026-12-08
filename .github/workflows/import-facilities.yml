@@ -2,6 +2,36 @@ name: Import 2GIS facility registry
 
 on:
   workflow_dispatch:
+    inputs:
+      update_registry:
+        description: Разрешить обращения к 2GIS и обновление справочника
+        required: true
+        type: boolean
+        default: false
+      max_requests:
+        description: Максимум реальных API-запросов за запуск
+        required: true
+        type: string
+        default: '50'
+      regions:
+        description: Slug регионов через запятую
+        required: true
+        type: string
+        default: 'spb,lo'
+      district:
+        description: Район для точечного обновления (необязательно)
+        required: false
+        type: string
+        default: ''
+      facility_type:
+        description: Тип объектов для точечного обновления
+        required: true
+        type: choice
+        options:
+          - all
+          - pharmacy
+          - clinic
+        default: all
   push:
     branches:
       - main
@@ -34,22 +64,62 @@ jobs:
 
       - name: Check required secrets
         env:
-          DGIS_API_KEY: ${{ secrets.DGIS_API_KEY }}
           ACCESS_PIN: ${{ secrets.ACCESS_PIN }}
         run: |
-          if [ -z "${DGIS_API_KEY}" ]; then
-            echo "::error::Repository secret DGIS_API_KEY is missing or empty"
-            exit 1
-          fi
           if [ -z "${ACCESS_PIN}" ]; then
             echo "::error::Repository secret ACCESS_PIN is missing or empty"
             exit 1
           fi
 
-      - name: Import all facilities from 2GIS
+      - name: Check 2GIS secret for online import
+        if: github.event_name == 'workflow_dispatch' && inputs.update_registry
         env:
           DGIS_API_KEY: ${{ secrets.DGIS_API_KEY }}
-        run: npm run facilities:import
+        run: |
+          if [ -z "${DGIS_API_KEY}" ]; then
+            echo "::error::Repository secret DGIS_API_KEY is missing or empty"
+            exit 1
+          fi
+
+      - name: Restore 2GIS response cache
+        if: github.event_name == 'workflow_dispatch' && inputs.update_registry
+        uses: actions/cache/restore@v4
+        with:
+          path: .cache/2gis
+          key: 2gis-responses-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            2gis-responses-
+
+      - name: Import selected facilities from 2GIS
+        id: import
+        if: github.event_name == 'workflow_dispatch' && inputs.update_registry
+        env:
+          DGIS_API_KEY: ${{ secrets.DGIS_API_KEY }}
+          MAX_REQUESTS: ${{ inputs.max_requests }}
+          REGION_FILTER: ${{ inputs.regions }}
+          DISTRICT_FILTER: ${{ inputs.district }}
+          TYPE_FILTER: ${{ inputs.facility_type }}
+        run: |
+          mkdir -p .cache/2gis
+          args=(--online --max-requests "${MAX_REQUESTS}")
+          IFS=',' read -ra regions <<< "${REGION_FILTER}"
+          for region in "${regions[@]}"; do
+            args+=(--region "${region}")
+          done
+          if [ -n "${DISTRICT_FILTER}" ]; then
+            args+=(--district "${DISTRICT_FILTER}")
+          fi
+          if [ "${TYPE_FILTER}" != "all" ]; then
+            args+=(--type "${TYPE_FILTER}")
+          fi
+          npm run facilities:import -- "${args[@]}"
+
+      - name: Save 2GIS response cache
+        if: always() && github.event_name == 'workflow_dispatch' && inputs.update_registry && steps.import.outcome != 'skipped'
+        uses: actions/cache/save@v4
+        with:
+          path: .cache/2gis
+          key: 2gis-responses-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Run importer and matching tests
         run: npm test
@@ -71,7 +141,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git checkout -B "${branch}"
-          git add public/data/objects.json public/data/sales.enc.json
+          git add public/data/regions public/data/sales.enc.json
           git add -f reports/facility-matching.json reports/facility-matching.md
           if git diff --cached --quiet; then
             echo "::error::Import produced no data changes to review"

@@ -1,30 +1,19 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import type { DistrictsData, DistrictStats, Facility } from '../types';
+import type { DistrictsData, DistrictStats, Facility, RegionDefinition, RegionMeta } from '../types';
 import type { Period, SaleRecord } from '../types/sales';
 import { loadSales } from '../data/sales';
+import { enabledRegions, filterSalesByRegion, loadRegionManifest, regionFileUrl } from '../data/regions';
 import { groupFacilitiesByDistrict, normalizeFacilities } from '../data/facilities';
 import { listPeriods, periodLabel } from '../data/periods';
-import {
-  areaName,
-  filterDistrictsForRegion,
-  filterFacilitiesForRegion,
-  filterSalesForMap,
-  filterSalesForRegion,
-  getInitialRegionCode,
-  rememberRegion,
-  regions,
-  resolveRegion,
-} from '../data/regions';
 import MapView2Gis from '../components/MapView2Gis';
 import DataTab from '../components/DataTab';
 import FacilityList from '../components/FacilityList';
 import FacilityDetailsDialog from '../components/FacilityDetailsDialog';
 import AppHeader from '../components/AppHeader';
-import RegionEmptyState from '../components/RegionEmptyState';
 import '@/styles/app.scss';
-import '@/styles/regions.scss';
 
 const fmtInt = new Intl.NumberFormat('ru-RU');
+const fmtDate = new Intl.DateTimeFormat('ru-RU');
 
 async function fetchJson(url: string): Promise<unknown> {
   const response = await fetch(url);
@@ -32,25 +21,14 @@ async function fetchJson(url: string): Promise<unknown> {
   return response.json();
 }
 
-interface Dataset {
-  key: string;
-  map: DistrictsData | null;
-  objects: Facility[];
-  sales: SaleRecord[];
-}
-
 export default function Home({ pin, onLogout }: { pin: string; onLogout: () => void }) {
   const [tab, setTab] = useState<'map' | 'data'>('data');
-  const [regionCode, setRegionCode] = useState(getInitialRegionCode);
-  const region = useMemo(() => resolveRegion(regionCode), [regionCode]);
-  const dataKey = useMemo(() => JSON.stringify([
-    pin,
-    region.map.enabled,
-    region.data.districts,
-    region.data.objects,
-    region.data.sales,
-  ]), [pin, region]);
-  const [dataset, setDataset] = useState<Dataset | null>(null);
+  const [regions, setRegions] = useState<RegionDefinition[]>([]);
+  const [regionSlug, setRegionSlug] = useState('spb');
+  const [regionMeta, setRegionMeta] = useState<RegionMeta | null>(null);
+  const [mapData, setMapData] = useState<DistrictsData | null>(null);
+  const [objects, setObjects] = useState<Facility[]>([]);
+  const [sales, setSales] = useState<SaleRecord[]>([]);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [month, setMonth] = useState<Period>('all');
   const [selectedDistrict, setSelectedDistrict] = useState<string | null>(null);
@@ -63,38 +41,47 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
   useEffect(() => {
     if (!pin) return;
     let active = true;
-    const mapRequest = region.map.enabled ? fetchJson(region.data.districts) : Promise.resolve(null);
-    const objectsRequest = region.map.enabled ? fetchJson(region.data.objects) : Promise.resolve([]);
-    Promise.all([mapRequest, objectsRequest, loadSales(pin, region.data.sales)])
-      .then(([map, facilityValue, salesValue]) => {
+    Promise.all([loadRegionManifest(), loadSales(pin)])
+      .then(([manifest, salesValue]) => {
         if (!active) return;
-        setLoadError(null);
-        const mapValue = map as DistrictsData | null;
-        setDataset({
-          key: dataKey,
-          map: mapValue ? filterDistrictsForRegion(mapValue, region) : null,
-          objects: filterFacilitiesForRegion(normalizeFacilities(facilityValue), region),
-          sales: salesValue,
-        });
+        const available = enabledRegions(manifest);
+        setRegions(available);
+        setRegionSlug((current) => available.some((region) => region.slug === current) ? current : available[0]?.slug ?? current);
+        setSales(salesValue);
       })
       .catch((error: unknown) => {
         if (active) setLoadError(error instanceof Error ? error.message : 'Неизвестная ошибка загрузки');
       });
     return () => { active = false; };
-  }, [pin, dataKey, region]);
+  }, [pin]);
 
-  const currentDataset = dataset?.key === dataKey ? dataset : null;
-  const mapData = currentDataset?.map ?? null;
-  const objects = useMemo(() => currentDataset?.objects ?? [], [currentDataset]);
-  const sales = useMemo(
-    () => filterSalesForRegion(currentDataset?.sales ?? [], region),
-    [currentDataset, region],
-  );
-  const mapSales = useMemo(() => filterSalesForMap(sales, region), [sales, region]);
-  const months = useMemo(() => listPeriods(sales), [sales]);
+  const region = regions.find((candidate) => candidate.slug === regionSlug) ?? null;
+
+  useEffect(() => {
+    if (!region) return;
+    let active = true;
+    Promise.all([
+      fetchJson(regionFileUrl(region, 'districts')),
+      fetchJson(regionFileUrl(region, 'objects')),
+      fetchJson(regionFileUrl(region, 'meta')),
+    ])
+      .then(([map, facilityValue, meta]) => {
+        if (!active) return;
+        setMapData(map as DistrictsData);
+        setObjects(normalizeFacilities(facilityValue, region.slug));
+        setRegionMeta(meta as RegionMeta);
+      })
+      .catch((error: unknown) => {
+        if (active) setLoadError(error instanceof Error ? error.message : 'Неизвестная ошибка загрузки региона');
+      });
+    return () => { active = false; };
+  }, [region]);
+
+  const regionSales = useMemo(() => filterSalesByRegion(sales, region), [sales, region]);
+  const months = useMemo(() => listPeriods(regionSales), [regionSales]);
   const byMonth = useMemo(
-    () => (month === 'all' ? mapSales : mapSales.filter((record) => record.m === month)),
-    [mapSales, month],
+    () => (month === 'all' ? regionSales : regionSales.filter((record) => record.m === month)),
+    [regionSales, month],
   );
   const objectsByDistrict = useMemo(() => groupFacilitiesByDistrict(objects), [objects]);
   const visibleObjects = useMemo(
@@ -122,7 +109,7 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
     }
     const all = mapData.features.map((feature) => ({
       name: feature.properties.name,
-      region: areaName(region, feature.properties.region),
+      region: region?.name ?? feature.properties.region,
     }));
     const totalAmount = [...salesBy.values()].reduce((sum, value) => sum + value.s, 0);
     const list: DistrictStats[] = all.map((district) => {
@@ -155,15 +142,15 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
   const visibleDistrictFacilities = districtFacilities.filter((facility) => facility.type === 'pharmacy' ? showPharmacies : showClinics);
   const lastObjectTriggerRef = useRef<HTMLElement | SVGElement | null>(null);
 
-  const handleRegionChange = (code: string) => {
-    rememberRegion(code);
-    setRegionCode(code);
+  const handleRegionChange = (slug: string) => {
+    if (slug === regionSlug) return;
     setSelectedDistrict(null);
     setSelectedObjectId(null);
-    setMonth('all');
-    setObjectPeriod('all');
     setLoadError(null);
-    setPanelOpen(window.innerWidth >= 1024);
+    setMapData(null);
+    setObjects([]);
+    setRegionMeta(null);
+    setRegionSlug(slug);
   };
 
   const handleDistrictSelect = (name: string) => {
@@ -201,22 +188,17 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
     if (selectedObject?.type === 'clinic') handleObjectClose();
   };
 
-  const hasDistricts = Boolean(mapData?.features.length);
-  const regionName = selectedObject ? areaName(region, selectedObject.region) : undefined;
-
   return (
     <div className="app">
       <AppHeader
+        regions={regions}
+        regionSlug={regionSlug}
+        onRegionChange={handleRegionChange}
         tab={tab}
         onTabChange={setTab}
         period={month}
         periods={months}
         onPeriodChange={setMonth}
-        region={region}
-        regions={regions}
-        subtitle={region.subtitle}
-        mapEnabled={region.map.enabled}
-        onRegionChange={handleRegionChange}
         showPharmacies={showPharmacies}
         showClinics={showClinics}
         onTogglePharmacies={togglePharmacies}
@@ -232,25 +214,18 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
       )}
 
       {tab === 'data' ? (
-        currentDataset ? <DataTab key={region.code} records={sales} month={month} /> : (
-          !loadError && <div className="data-loading" role="status">Загрузка данных региона…</div>
-        )
-      ) : !region.map.enabled || (mapData && !hasDistricts) ? (
-        <main className="layout layout--region-empty">
-          <section className="map-wrap">
-            <RegionEmptyState regionName={region.name} mapEnabled={region.map.enabled} onOpenData={() => setTab('data')} />
-          </section>
-        </main>
+        <DataTab key={regionSlug} records={regionSales} month={month} regionName={region?.shortName ?? regionSlug} />
       ) : (
         <main className="layout">
           <section className={`map-wrap ${panelOpen ? 'is-narrow' : ''}`}>
             {!mapData && !loadError && <div className="map-loading" role="status">Загрузка карты…</div>}
             {mapData && (
               <MapView2Gis
-                key={region.code}
+                key={regionSlug}
                 districts={mapData}
-                view={region.map}
                 objects={visibleObjects}
+                center={region?.center ?? [30.315, 59.94]}
+                zoom={region?.zoom ?? 9.5}
                 packsByDistrict={packsByDistrict}
                 selected={selectedDistrict}
                 selectedObjectId={selectedObjectId}
@@ -259,8 +234,22 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
               />
             )}
             <div className="map-chips" role="group" aria-label="Отображаемые объекты">
-              <button type="button" className={`chip chip--pharm ${showPharmacies ? 'is-on' : ''}`} aria-pressed={showPharmacies} onClick={togglePharmacies}>Аптеки</button>
-              <button type="button" className={`chip chip--clinic ${showClinics ? 'is-on' : ''}`} aria-pressed={showClinics} onClick={toggleClinics}>Поликлиники</button>
+              <button
+                type="button"
+                className={`chip chip--pharm ${showPharmacies ? 'is-on' : ''}`}
+                aria-pressed={showPharmacies}
+                onClick={togglePharmacies}
+              >
+                Аптеки
+              </button>
+              <button
+                type="button"
+                className={`chip chip--clinic ${showClinics ? 'is-on' : ''}`}
+                aria-pressed={showClinics}
+                onClick={toggleClinics}
+              >
+                Поликлиники
+              </button>
             </div>
             <button type="button" className={`panel-toggle ${panelOpen ? 'is-on' : ''}`} onClick={() => setPanelOpen((value) => !value)} aria-expanded={panelOpen}>
               {panelOpen ? 'К карте' : 'Статистика'}
@@ -268,6 +257,15 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
           </section>
 
           <aside className={`panel ${panelOpen ? 'is-open' : ''}`} aria-label="Статистика по районам">
+            {regionMeta && (
+              <div className="region-meta">
+                <strong>{region?.name}</strong>
+                <span>
+                  {regionMeta.facilities.total} объектов
+                  {regionMeta.updatedAt ? ` · обновлено ${fmtDate.format(new Date(regionMeta.updatedAt))}` : ' · прежний справочник'}
+                </span>
+              </div>
+            )}
             {selectedStats && (
               <div className="district-card">
                 <div className="district-card__head">
@@ -290,7 +288,9 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
               </div>
             )}
 
-            {selectedDistrict && <FacilityList facilities={visibleDistrictFacilities} selectedId={selectedObjectId} onSelect={handleObjectSelect} />}
+            {selectedDistrict && (
+              <FacilityList facilities={visibleDistrictFacilities} selectedId={selectedObjectId} onSelect={handleObjectSelect} />
+            )}
 
             <div className="totals">
               <div><span className="totals__label">Итого{month === 'all' ? '' : ` за ${periodLabel(month)}`}</span><strong>{fmtInt.format(total.packs)} шт</strong></div>
@@ -301,12 +301,16 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
               <h3>Продажи по районам{month === 'all' ? '' : ` · ${periodLabel(month)}`}</h3>
               <div className="table-scroll">
                 <table>
-                  <thead><tr><th>Район</th><th className="num">Шт</th><th className="num">Сумма, ₽</th></tr></thead>
+                  <thead>
+                    <tr><th>Район</th><th className="num">Шт</th><th className="num">Сумма, ₽</th></tr>
+                  </thead>
                   <tbody>
                     {tableRows.map((stat) => (
                       <tr key={stat.name} className={stat.name === selectedDistrict ? 'is-selected' : ''}>
                         <td>
-                          <button type="button" className="row-link" onClick={() => handleDistrictSelect(stat.name)}>{stat.name}</button>
+                          <button type="button" className="row-link" onClick={() => handleDistrictSelect(stat.name)}>
+                            {stat.name}
+                          </button>
                           <span className="row-region">{stat.region}</span>
                         </td>
                         <td className="num">{fmtInt.format(stat.packs)}</td>
@@ -322,10 +326,10 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
       )}
       <FacilityDetailsDialog
         facility={selectedObject}
-        records={sales}
+        regionName={region?.name ?? ''}
+        records={regionSales}
         period={objectPeriod}
         periods={months}
-        regionName={regionName}
         onPeriodChange={setObjectPeriod}
         onClose={handleObjectClose}
       />

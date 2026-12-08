@@ -1,28 +1,39 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT } from './lib/sales-source.mjs';
+import { parseArgs } from 'node:util';
+import {
+  ROOT,
+  enabledRegions,
+  getRegion,
+  readRegionManifest,
+  regionPaths,
+  updateRegionMeta,
+  writeJsonAtomic,
+} from './lib/region-registry.mjs';
 import { featureCenter } from './lib/district-geo.mjs';
 
-const SPB = ['Адмиралтейский', 'Василеостровский', 'Выборгский', 'Приморский', 'Калининский', 'Кировский', 'Красногвардейский', 'Красносельский', 'Курортный', 'Московский', 'Невский', 'Петроградский', 'Петродворцовый', 'Пушкинский', 'Фрунзенский', 'Центральный', 'Колпинский', 'Кронштадтский'];
-const LO = ['Выборгский район', 'Всеволожский район', 'Кировский район', 'Тосненский район', 'Ломоносовский район', 'Гатчинский район', 'Волосовский район', 'Сланцевский район', 'Кингисеппский район', 'Лужский район', 'Приозерский район', 'Волховский район', 'Киришский район', 'Бокситогорский район', 'Тихвинский район', 'Подпорожский район'];
-const CACHE_DIR = path.join(ROOT, '.cache', 'osm');
-const OUTPUT_PATH = path.join(ROOT, 'public', 'data', 'districts.geojson');
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
-function readCache(fileName) {
-  const filePath = path.join(CACHE_DIR, fileName);
+function readCache(region) {
+  const filePath = path.join(ROOT, '.cache', 'osm', `${region.slug}-districts.json`);
   return fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, 'utf8')) : {};
 }
 
-async function loadMissing(names, region, cache, fileName) {
-  fs.mkdirSync(CACHE_DIR, { recursive: true });
+function writeCache(region, cache) {
+  const filePath = path.join(ROOT, '.cache', 'osm', `${region.slug}-districts.json`);
+  fs.mkdirSync(path.dirname(filePath), { recursive: true });
+  fs.writeFileSync(filePath, JSON.stringify(cache));
+}
+
+async function loadMissing(region, cache, online) {
   let fetched = 0;
-  for (const name of names) {
+  for (const name of region.districts) {
     if (cache[name]?.geojson) continue;
+    if (!online) throw new Error(`${region.slug}: геометрия ${name} отсутствует в OSM-кэше; для загрузки используйте --online`);
     const url = new URL('https://nominatim.openstreetmap.org/search');
     url.search = new URLSearchParams({
-      q: `${name}, ${region === 'spb' ? 'Санкт-Петербург' : 'Ленинградская область'}, Россия`,
+      q: `${name}, ${region.geocoderRegion}, Россия`,
       format: 'jsonv2',
       polygon_geojson: '1',
       limit: '1',
@@ -34,12 +45,12 @@ async function loadMissing(names, region, cache, fileName) {
       throw new Error(`Не найдена полигональная геометрия: ${name}`);
     }
     cache[name] = { osmId: item.osm_id, displayName: item.display_name, geojson: item.geojson };
-    fs.writeFileSync(path.join(CACHE_DIR, fileName), JSON.stringify(cache));
+    writeCache(region, cache);
     fetched++;
-    console.log(`${name}: OSM relation ${item.osm_id}`);
+    console.log(`${region.slug} / ${name}: OSM relation ${item.osm_id}`);
     await sleep(2100);
   }
-  if (!fetched) console.log(`${region}: все геометрии взяты из кэша`);
+  if (!fetched) console.log(`${region.slug}: все геометрии взяты из кэша`);
 }
 
 function makeFeature(name, region, cache) {
@@ -47,8 +58,8 @@ function makeFeature(name, region, cache) {
   if (!geometry) throw new Error(`Нет геометрии района ${name}`);
   const feature = {
     type: 'Feature',
-    id: `${region}:${name}`,
-    properties: { name, region },
+    id: `${region.slug}:${name}`,
+    properties: { name, region: region.slug },
     geometry,
   };
   feature.properties.center = featureCenter(feature);
@@ -56,26 +67,33 @@ function makeFeature(name, region, cache) {
 }
 
 async function main() {
-  const spbCache = readCache('spb-districts.json');
-  const loCache = readCache('lo-districts.json');
-  await loadMissing(SPB, 'spb', spbCache, 'spb-districts.json');
-  await loadMissing(LO, 'lo', loCache, 'lo-districts.json');
-  const features = [
-    ...SPB.map((name) => makeFeature(name, 'spb', spbCache)),
-    ...LO.map((name) => makeFeature(name, 'lo', loCache)),
-  ];
-  const names = new Set(features.map((feature) => feature.properties.name));
-  const uniqueNames = new Set(features.map((feature) => `${feature.properties.region}:${feature.properties.name}`));
-  if (features.length !== 34 || uniqueNames.size !== 34 || names.size !== 34) {
-    throw new Error('Районы содержат дубли или неполный список');
+  const { values } = parseArgs({
+    args: process.argv.slice(2),
+    options: {
+      online: { type: 'boolean' },
+      offline: { type: 'boolean' },
+      region: { type: 'string', multiple: true },
+    },
+  });
+  if (values.online && values.offline) throw new Error('Выберите только один режим: --online или --offline');
+  const manifest = readRegionManifest();
+  const requested = values.region?.length ? values.region.map((slug) => getRegion(slug, manifest)) : enabledRegions(manifest);
+  const regions = requested.filter((region) => region.enabled);
+
+  for (const region of regions) {
+    const cache = readCache(region);
+    await loadMissing(region, cache, values.online ?? false);
+    const features = region.districts.map((name) => makeFeature(name, region, cache));
+    const unique = new Set(features.map((feature) => `${region.slug}:${feature.properties.name}`));
+    if (features.length !== region.districts.length || unique.size !== features.length) {
+      throw new Error(`${region.slug}: районы содержат дубли или неполный список`);
+    }
+    const collection = { type: 'FeatureCollection', attribution: '© OpenStreetMap contributors', features };
+    const paths = regionPaths(region);
+    writeJsonAtomic(paths.districts, collection);
+    updateRegionMeta(region, { districts: features.length, districtsUpdatedAt: new Date().toISOString() });
+    console.log(`Записано: ${path.relative(ROOT, paths.districts)} — ${features.length} районов`);
   }
-  const collection = {
-    type: 'FeatureCollection',
-    attribution: '© OpenStreetMap contributors',
-    features,
-  };
-  fs.writeFileSync(OUTPUT_PATH, `${JSON.stringify(collection)}\n`);
-  console.log(`Записано: ${path.relative(ROOT, OUTPUT_PATH)} — ${features.length} районов`);
 }
 
 await main();

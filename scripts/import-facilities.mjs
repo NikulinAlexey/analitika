@@ -3,35 +3,33 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { OBJECTS_PATH, ROOT, readSalesFiles, selectTakenRecords } from './lib/sales-source.mjs';
+import { parseArgs } from 'node:util';
+import { ROOT } from './lib/sales-source.mjs';
 import {
   facilityIdFromSource,
   normalizeDistrictName,
-  readManualLinks,
+  readFacilities,
 } from './lib/facility-registry.mjs';
 import { districtAtLonLat, pointInGeometry } from './lib/district-geo.mjs';
-import { matchFacilitiesToSales, writeFacilityMatchReport } from './lib/facility-matching.mjs';
 import {
-  assertImportEnabled,
-  categoriesFromArgs,
-  dataPath,
-  districtQuery,
-  filterDistrictsForRegion,
-  recordInRegion,
-  regionFromArgs,
-  regionsConfig,
-  reportPaths,
-  subjectsByArea,
-} from './lib/regions.mjs';
+  enabledRegions,
+  facilityCounts,
+  getRegion,
+  readRegionDistricts,
+  readRegionManifest,
+  regionPaths,
+  updateRegionMeta,
+  writeJsonAtomic,
+} from './lib/region-registry.mjs';
 
 const API_ROOT = 'https://catalog.api.2gis.com';
 const CACHE_DIR = path.join(ROOT, '.cache', '2gis');
 const PAGE_SIZE = 10;
 const MAX_PAGE = 5;
+const MAX_RESULTS = PAGE_SIZE * MAX_PAGE;
 const MAX_SPLIT_DEPTH = 12;
-const CATEGORY_QUERIES = Object.fromEntries(
-  Object.entries(regionsConfig.categories).map(([type, category]) => [type, category.query]),
-);
+const DEFAULT_MAX_REQUESTS = 50;
+const CATEGORY_QUERIES = { pharmacy: 'аптеки', clinic: 'поликлиники' };
 const FIELDS = [
   'items.point',
   'items.full_address_name',
@@ -47,13 +45,27 @@ const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export function createClient(apiKey, options = {}) {
   const cacheDir = options.cacheDir ?? CACHE_DIR;
   const fetchImpl = options.fetchImpl ?? fetch;
+  const online = options.online ?? false;
+  const maxRequests = options.maxRequests ?? DEFAULT_MAX_REQUESTS;
+  if (!Number.isInteger(maxRequests) || maxRequests < 1) throw new Error('maxRequests должен быть положительным целым числом');
+  const stats = { cacheHits: 0, apiRequests: 0 };
   fs.mkdirSync(cacheDir, { recursive: true });
-  return async function request(endpoint, parameters) {
+  const request = async (endpoint, parameters) => {
     const url = new URL(`${API_ROOT}${endpoint}`);
     url.search = new URLSearchParams({ ...parameters, key: apiKey, locale: 'ru_RU' });
     const cacheKey = crypto.createHash('sha256').update(`${endpoint}?${new URLSearchParams(parameters)}`).digest('hex');
     const cachePath = path.join(cacheDir, `${cacheKey}.json`);
-    if (fs.existsSync(cachePath)) return JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+    if (fs.existsSync(cachePath)) {
+      stats.cacheHits++;
+      return JSON.parse(fs.readFileSync(cachePath, 'utf8'));
+    }
+    if (!online) {
+      throw new Error(`2GIS ${endpoint}: ответа нет в кэше. Сеть отключена; для загрузки используйте --online --max-requests=${maxRequests}`);
+    }
+    if (stats.apiRequests >= maxRequests) {
+      throw new Error(`2GIS: достигнут бюджет ${maxRequests} API-запросов. Новых запросов не выполнено; повторите импорт после сохранения кэша`);
+    }
+    stats.apiRequests++;
     const response = await fetchImpl(url, { headers: { Accept: 'application/json' } });
     if (!response.ok) throw new Error(`2GIS ${endpoint}: HTTP ${response.status}`);
     const payload = await response.json();
@@ -68,6 +80,15 @@ export function createClient(apiKey, options = {}) {
     await sleep(options.delayMs ?? 150);
     return normalized;
   };
+  request.getStats = () => ({ ...stats, maxRequests });
+  return request;
+}
+
+function districtQuery(feature, region) {
+  const { name } = feature.properties;
+  return name.endsWith(' район')
+    ? `${name}, ${region.geocoderRegion}`
+    : `${name} район, ${region.geocoderRegion}`;
 }
 
 function districtCandidates(payload, feature) {
@@ -101,9 +122,9 @@ function districtCandidates(payload, feature) {
   return [...result.values()];
 }
 
-export async function resolveDistrictReference(feature, request, options = {}) {
+export async function resolveDistrictReference(feature, request, region) {
   const payload = await request('/3.0/items/geocode', {
-    q: options.query ?? `${feature.properties.name}, ${feature.properties.region}`,
+    q: districtQuery(feature, region),
     page_size: '10',
     fields: 'items.point,items.adm_div,items.region_id',
   });
@@ -117,9 +138,8 @@ export async function resolveDistrictReference(feature, request, options = {}) {
   return candidates[0];
 }
 
-export async function resolveRubric(type, regionId, request, options = {}) {
-  const query = options.query ?? CATEGORY_QUERIES[type];
-  if (!query) throw new Error(`Неизвестная категория объектов: ${type}`);
+export async function resolveRubric(type, regionId, request) {
+  const query = CATEGORY_QUERIES[type];
   const availableItems = [];
   for (let page = 1; page <= MAX_PAGE; page++) {
     const payload = await request('/2.0/catalog/rubric/search', {
@@ -212,12 +232,18 @@ export async function fetchDistrictCategory(feature, reference, rubric, type, re
   if (!districts) throw new Error('Для проверки координат передайте districts');
   const bounds = options.bounds ?? geometryBounds(feature.geometry);
   const depth = options.depth ?? 0;
+  const facilities = new Map();
+  const rawItemIds = new Set();
+  let page = 1;
+  let fetched = 0;
+  let total = Infinity;
+  let outside = 0;
 
-  const splitArea = async (reason) => {
+  const splitArea = async () => {
     if (depth >= MAX_SPLIT_DEPTH) {
-      throw new Error(`2GIS: ${reason}; область не может быть разделена, ${feature.properties.name}, ${rubric.name}`);
+      throw new Error(`2GIS: более ${MAX_RESULTS} объектов в минимальной области, ${feature.properties.name}, ${rubric.name}`);
     }
-    log(`  ${feature.properties.name} / ${rubric.name}: ${reason}, деление области ${depth}`);
+    log(`  ${feature.properties.name} / ${rubric.name}: объектов ${total}, деление области ${depth}`);
     const combined = { facilities: new Map(), outside: 0, total: 0 };
     for (const childBounds of splitBounds(bounds)) {
       const imported = await fetchDistrictCategory(feature, reference, rubric, type, request, {
@@ -232,81 +258,73 @@ export async function fetchDistrictCategory(feature, reference, rubric, type, re
     return { facilities: [...combined.facilities.values()], outside: combined.outside, total: combined.total };
   };
 
-  const fetchPage = (page) => request('/3.0/items', {
-    rubric_id: rubric.id,
-    polygon: boundsPolygon(bounds),
-    type: 'branch',
-    page: String(page),
-    page_size: String(PAGE_SIZE),
-    fields: FIELDS,
-  });
-  const firstPayload = await fetchPage(1);
-  const firstItems = firstPayload.result?.items ?? [];
-  const total = Number(firstPayload.result?.total ?? firstItems.length);
-  if (total > MAX_PAGE * PAGE_SIZE) return splitArea(`в области ${total} объектов`);
-
-  const pageCount = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const items = [];
-  const sourceIds = new Set();
-  for (let page = 1; page <= pageCount; page++) {
-    const payload = page === 1 ? firstPayload : await fetchPage(page);
-    const pageItems = payload.result?.items ?? [];
-    const expectedSize = Math.min(PAGE_SIZE, total - (page - 1) * PAGE_SIZE);
-    if (pageItems.length !== expectedSize) {
-      return splitArea(`неполная страница ${page}: ${pageItems.length} из ${expectedSize}`);
+  while (fetched < total) {
+    const parameters = {
+      rubric_id: rubric.id,
+      region_id: reference.regionId,
+      type: 'branch',
+      page: String(page),
+      page_size: String(PAGE_SIZE),
+      fields: FIELDS,
+    };
+    if (options.bounds) parameters.polygon = boundsPolygon(bounds);
+    else parameters.district_id = reference.districtId;
+    const payload = await request('/3.0/items', parameters);
+    const items = payload.result?.items ?? [];
+    total = Number(payload.result?.total ?? items.length);
+    if (page === 1 && total > MAX_RESULTS) return splitArea();
+    if (!items.length && fetched < total) {
+      throw new Error(`2GIS: пустая страница ${page} при total=${total}, ${feature.properties.name}, ${rubric.name}`);
     }
-    for (const item of pageItems) {
-      if (item.id && sourceIds.has(String(item.id))) {
-        return splitArea(`повтор sourceId ${item.id} на странице ${page}`);
+    let newRawItems = 0;
+    for (const item of items) {
+      if (item.id && !rawItemIds.has(String(item.id))) {
+        rawItemIds.add(String(item.id));
+        newRawItems++;
       }
-      if (item.id) sourceIds.add(String(item.id));
-      items.push(item);
+      const facility = facilityFromItem(item, type, districts);
+      if (!facility) continue;
+      if (facility.outside || facility.district !== feature.properties.name) {
+        outside++;
+        continue;
+      }
+      facilities.set(facility.sourceId, facility);
     }
-  }
-  if (items.length !== total) return splitArea(`неполная выборка: ${items.length} из ${total}`);
-
-  const facilities = new Map();
-  let outside = 0;
-  for (const item of items) {
-    const facility = facilityFromItem(item, type, districts);
-    if (!facility) continue;
-    if (facility.outside) {
-      outside++;
-      continue;
+    fetched += items.length;
+    log(`  ${feature.properties.name} / ${rubric.name}: область ${depth}, страница ${page}, получено ${items.length}, объектов ${facilities.size}/${total}`);
+    if (fetched < total && (items.length < PAGE_SIZE || newRawItems === 0)) {
+      throw new Error(`2GIS: неполная или повторяющаяся пагинация, ${feature.properties.name}, ${rubric.name}, страница ${page}`);
     }
-    facilities.set(facility.sourceId, facility);
+    if (items.length < PAGE_SIZE) break;
+    page++;
+    if (page > MAX_PAGE) throw new Error(`2GIS: превышен лимит страниц для ${feature.properties.name}, ${rubric.name}`);
   }
-  log(`  ${feature.properties.name} / ${rubric.name}: область ${depth}, получено ${items.length}, объектов ${facilities.size}`);
   return { facilities: [...facilities.values()], outside, total };
 }
 
 export async function importFacilityRegistry(request, districts, options = {}) {
+  if (!options.region) throw new Error('Для импорта передайте регион из реестра');
   const log = options.log ?? console.log;
-  if (!districts.features.length) throw new Error('Пустой список районов');
-  const types = options.types ?? ['pharmacy', 'clinic'];
-  if (!types.length) throw new Error('Не выбраны категории импорта');
   const facilities = new Map();
+  const rubricCache = new Map();
   const coverage = [];
-  const rubricReference = await resolveDistrictReference(districts.features[0], request, {
-    query: options.referenceQuery,
-  });
-  const rubrics = {};
-  for (const type of types) {
-    rubrics[type] = await resolveRubric(type, rubricReference.regionId, request, {
-      query: options.categoryQueries?.[type],
-    });
-  }
   let outside = 0;
 
-  for (const [index, feature] of districts.features.entries()) {
+  for (const feature of districts.features) {
+    const reference = await resolveDistrictReference(feature, request, options.region);
     coverage.push({
       district: feature.properties.name,
       region: feature.properties.region,
-      districtId: index === 0 ? rubricReference.districtId : null,
-      regionId: rubricReference.regionId,
+      districtId: reference.districtId,
+      regionId: reference.regionId,
     });
-    for (const type of types) {
-      const imported = await fetchDistrictCategory(feature, rubricReference, rubrics[type], type, request, { log, districts });
+    for (const type of options.type ? [options.type] : ['pharmacy', 'clinic']) {
+      const rubricKey = `${reference.regionId}|${type}`;
+      if (!rubricCache.has(rubricKey)) {
+        rubricCache.set(rubricKey, await resolveRubric(type, reference.regionId, request));
+      }
+      const rubric = rubricCache.get(rubricKey);
+      const imported = await fetchDistrictCategory(feature, reference, rubric, type, request, { log, districts });
       outside += imported.outside;
       for (const facility of imported.facilities) {
         const previous = facilities.get(facility.sourceId);
@@ -317,15 +335,27 @@ export async function importFacilityRegistry(request, districts, options = {}) {
       }
     }
   }
-  const result = [...facilities.values()].sort((a, b) => (
+  const result = sortFacilities([...facilities.values()]);
+  if (!result.length && !options.allowEmpty) throw new Error('2GIS вернул пустой справочник; objects.json не перезаписан');
+  validateImportedFacilities(result, districts);
+  return { facilities: result, coverage, outside };
+}
+
+function sortFacilities(facilities) {
+  return facilities.sort((a, b) => (
     a.district.localeCompare(b.district, 'ru')
     || a.type.localeCompare(b.type)
     || a.name.localeCompare(b.name, 'ru')
     || a.sourceId.localeCompare(b.sourceId)
   ));
-  if (!result.length) throw new Error('2GIS вернул пустой справочник; objects.json не перезаписан');
-  validateImportedFacilities(result, districts);
-  return { facilities: result, coverage, outside };
+}
+
+export function mergeImportedFacilities(existing, imported, selectedDistricts, type) {
+  const selectedNames = new Set(selectedDistricts.features.map((feature) => feature.properties.name));
+  const preserved = existing.filter((facility) => (
+    !selectedNames.has(facility.district) || (type && facility.type !== type)
+  ));
+  return sortFacilities([...preserved, ...imported]);
 }
 
 export function validateImportedFacilities(facilities, districts) {
@@ -345,53 +375,125 @@ export function validateImportedFacilities(facilities, districts) {
   }
 }
 
-function writeObjects(facilities, objectsPath = OBJECTS_PATH) {
-  fs.mkdirSync(path.dirname(objectsPath), { recursive: true });
-  const temporary = `${objectsPath}.tmp`;
-  fs.writeFileSync(temporary, `${JSON.stringify(facilities, null, 2)}\n`);
-  fs.renameSync(temporary, objectsPath);
+function requestStats(request) {
+  return request.getStats?.() ?? { cacheHits: 0, apiRequests: 0, maxRequests: 0 };
+}
+
+export async function importSelectedRegions(request, regions, options = {}) {
+  const root = options.root ?? ROOT;
+  const requestedDistricts = new Set((options.districts ?? []).map(normalizeDistrictName));
+  const foundDistricts = new Set();
+  const selections = regions.map((region) => {
+    const districts = readRegionDistricts(region, root);
+    const selectedDistricts = {
+      ...districts,
+      features: districts.features.filter((feature) => {
+        const matches = !requestedDistricts.size || requestedDistricts.has(normalizeDistrictName(feature.properties.name));
+        if (matches) foundDistricts.add(normalizeDistrictName(feature.properties.name));
+        return matches;
+      }),
+    };
+    return { region, districts, selectedDistricts };
+  });
+  for (const district of requestedDistricts) {
+    if (!foundDistricts.has(district)) throw new Error(`Район из --district не найден в выбранных регионах: ${district}`);
+  }
+
+  const partial = Boolean(requestedDistricts.size || options.type);
+  if (partial) {
+    for (const { region, selectedDistricts } of selections) {
+      if (!selectedDistricts.features.length) continue;
+      const existing = readFacilities(regionPaths(region, root).objects);
+      if (!existing.length || existing.some((facility) => !facility.id || !facility.sourceId)) {
+        throw new Error(`${region.slug}: для точечного импорта нужен полный objects.json нового формата`);
+      }
+    }
+  }
+
+  const succeeded = [];
+  const failed = [];
+  for (const { region, districts, selectedDistricts } of selections) {
+    if (!selectedDistricts.features.length) continue;
+    const before = requestStats(request);
+    try {
+      const imported = await importFacilityRegistry(request, selectedDistricts, {
+        region,
+        type: options.type,
+        allowEmpty: partial,
+        log: options.log ?? console.log,
+      });
+      let registry = imported.facilities;
+      if (partial) {
+        const existing = readFacilities(regionPaths(region, root).objects);
+        registry = mergeImportedFacilities(existing, imported.facilities, selectedDistricts, options.type);
+      }
+      validateImportedFacilities(registry, districts);
+      const paths = regionPaths(region, root);
+      writeJsonAtomic(paths.objects, registry);
+      const after = requestStats(request);
+      updateRegionMeta(region, {
+        status: 'ready',
+        updatedAt: new Date().toISOString(),
+        districts: districts.features.length,
+        facilities: facilityCounts(registry),
+        lastImport: {
+          online: options.online ?? false,
+          cacheHits: after.cacheHits - before.cacheHits,
+          apiRequests: after.apiRequests - before.apiRequests,
+          maxRequests: after.maxRequests,
+        },
+      }, root);
+      succeeded.push({ region, facilities: registry.length });
+      console.log(`${region.slug}: записано ${registry.length} объектов; вне районов ${imported.outside}`);
+    } catch (error) {
+      failed.push({ region, error });
+      (options.logError ?? console.error)(`${region.slug}: импорт не завершён; прежний objects.json сохранён. ${error.message}`);
+    }
+  }
+  return { succeeded, failed };
 }
 
 export async function main() {
-  const region = regionFromArgs('spb-lo');
-  assertImportEnabled(region);
-  const types = categoriesFromArgs();
-  const apiKey = process.env.DGIS_API_KEY;
-  if (!apiKey) {
-    throw new Error('Для импорта задайте DGIS_API_KEY в окружении Node. Текущий objects.json не изменён.');
+  const { values } = parseArgs({
+    args: process.argv.slice(2),
+    options: {
+      online: { type: 'boolean' },
+      offline: { type: 'boolean' },
+      'max-requests': { type: 'string' },
+      region: { type: 'string', multiple: true },
+      district: { type: 'string', multiple: true },
+      type: { type: 'string' },
+    },
+  });
+  if (values.online && values.offline) throw new Error('Выберите только один режим: --online или --offline');
+  const online = values.online ?? false;
+  const maxRequests = Number(values['max-requests'] ?? DEFAULT_MAX_REQUESTS);
+  if (!Number.isInteger(maxRequests) || maxRequests < 1) throw new Error('--max-requests должен быть положительным целым числом');
+  if (values.type && !Object.hasOwn(CATEGORY_QUERIES, values.type)) {
+    throw new Error('--type должен быть pharmacy или clinic');
   }
-  const objectsPath = dataPath(region, 'objects');
-  const districtsPath = dataPath(region, 'districts');
-  const allDistricts = JSON.parse(fs.readFileSync(districtsPath, 'utf8'));
-  const districts = filterDistrictsForRegion(allDistricts, region);
-  if (!districts.features.length) throw new Error(`В GeoJSON нет районов региона ${region.code}`);
-  const { taken: allTaken } = selectTakenRecords(readSalesFiles(dataPath(region, 'raw')));
-  const taken = allTaken.filter((record) => recordInRegion(record, region));
-  const manualLinksPath = path.resolve(ROOT, region.import.manualLinks ?? 'src/data/facility-links.manual.json');
-  const manualLinks = readManualLinks(manualLinksPath);
-  const request = createClient(apiKey, { cacheDir: path.join(CACHE_DIR, region.code) });
-  const reports = reportPaths(region);
+  const apiKey = process.env.DGIS_API_KEY;
+  if (online && !apiKey) throw new Error('Для online-импорта задайте DGIS_API_KEY. Существующие справочники не изменены.');
+  const manifest = readRegionManifest();
+  const regions = values.region?.length
+    ? values.region.map((slug) => getRegion(slug, manifest)).filter((region) => region.enabled)
+    : enabledRegions(manifest);
+  if (!regions.length) throw new Error('Нет включённых регионов для импорта');
+  const request = createClient(apiKey ?? '', { online, maxRequests });
 
-  console.log(`Импорт 2GIS: ${region.name}; категории: ${types.map((type) => regionsConfig.categories[type].label).join(', ')}.`);
-  const imported = await importFacilityRegistry(request, districts, {
-    types,
-    categoryQueries: CATEGORY_QUERIES,
-    referenceQuery: region.import.referenceQuery ?? districtQuery(districts.features[0], region),
-  });
-  const matched = matchFacilitiesToSales(taken, imported.facilities, {
-    manualLinks,
-    districts,
-    subjectsByRegion: subjectsByArea(region),
-  });
-  validateImportedFacilities(matched.facilities, districts);
-  writeObjects(matched.facilities, objectsPath);
-  const paths = writeFacilityMatchReport(matched.report, reports);
-
-  console.log(`\nЗаписано: ${path.relative(ROOT, objectsPath)}`);
-  console.log(`Аптек: ${matched.report.summary.pharmacies}; поликлиник: ${matched.report.summary.clinics}; вне районов: ${imported.outside}`);
-  console.log(`Excel: автоматически ${matched.report.summary.auto}, вручную ${matched.report.summary.manual}, спорных ${matched.report.summary.ambiguous}, без совпадения ${matched.report.summary.unmatched}`);
-  console.log(`Отчёты: ${path.relative(ROOT, paths.markdownPath)}, ${path.relative(ROOT, paths.jsonPath)}`);
-  console.log(`Проверьте отчёт, затем выполните npm run convert -- --region=${region.code}.`);
+  console.log(`Импорт регионов ${regions.map((region) => region.slug).join(', ')}; режим: ${online ? 'online' : 'offline'}.`);
+  try {
+    const { failed } = await importSelectedRegions(request, regions, {
+      online,
+      type: values.type,
+      districts: values.district,
+    });
+    if (failed.length) throw new Error(`Импорт не завершён в регионах: ${failed.map((item) => item.region.slug).join(', ')}`);
+    console.log('Справочники обновлены. Теперь выполните npm run convert и npm run audit.');
+  } finally {
+    const stats = requestStats(request);
+    console.log(`2GIS: кэш ${stats.cacheHits}; API-запросов ${stats.apiRequests}/${stats.maxRequests}.`);
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

@@ -69,9 +69,10 @@ function FilterField({
 interface Props {
   records: SaleRecord[];
   month: string;
+  regionName: string;
 }
 
-export default function DataTab({ records, month }: Props) {
+export default function DataTab({ records, month, regionName }: Props) {
   const [fAgent, setFAgent] = useState('all');
   const [fSub, setFSub] = useState('all');
   const [fCh, setFCh] = useState('all');
@@ -150,11 +151,11 @@ export default function DataTab({ records, month }: Props) {
         <Bars title="Продажи по продуктам, ₽" items={byProduct} color="#a9b068" />
         <Bars title="Продажи по сетям / организациям, ₽" items={byNetwork} color="#2e7d5b" />
         <Bars title="Продажи по субъектам, ₽" items={bySubject} color="#173f4d" />
-        <Bars title="Продажи по районам СПб, ₽" items={byDistrict} color="#cc8e2a" />
+        <Bars title={`Продажи по районам: ${regionName}, ₽`} items={byDistrict} color="#cc8e2a" />
         <Bars title="Продажи по продуктам, шт." items={byProductQty} color="#a9b068" />
         <Bars title="Продажи по сетям / организациям, шт." items={byNetworkQty} color="#2e7d5b" />
         <Bars title="Продажи по субъектам, шт." items={bySubjectQty} color="#173f4d" />
-        <Bars title="Продажи по районам СПб, шт." items={byDistrictQty} color="#cc8e2a" />
+        <Bars title={`Продажи по районам: ${regionName}, шт.`} items={byDistrictQty} color="#cc8e2a" />
       </div>
 
     </div>

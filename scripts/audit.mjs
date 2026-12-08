@@ -2,10 +2,10 @@
 /** Построчная сверка Excel ↔ sales.enc.json и проверка импортированного справочника. */
 
 import fs from 'node:fs';
-import path from 'node:path';
 import crypto from 'node:crypto';
 import {
-  ROOT,
+  ENC_PATH,
+  RAW_DIR,
   fileStats,
   readPin,
   readSalesFiles,
@@ -14,19 +14,11 @@ import {
 import {
   buildFacilityIndex,
   linkSale,
-  readFacilities,
   readManualLinks,
 } from './lib/facility-registry.mjs';
 import { matchFacilitiesToSales } from './lib/facility-matching.mjs';
 import { pointInGeometry } from './lib/district-geo.mjs';
-import {
-  assertConvertPath,
-  dataPath,
-  filterDistrictsForRegion,
-  recordInRegion,
-  regionFromArgs,
-  subjectsByArea,
-} from './lib/regions.mjs';
+import { combinedDistricts, enabledRegions, readAllRegionData } from './lib/region-registry.mjs';
 
 let failed = false;
 function check(label, ok, detail = '') {
@@ -47,15 +39,8 @@ function aggregate(records) {
 }
 
 function main() {
-  const region = regionFromArgs();
-  assertConvertPath(region);
-  const encPath = dataPath(region, 'sales');
-  const objectsPath = dataPath(region, 'objects');
-  const districtsPath = dataPath(region, 'districts');
-  const rawDir = dataPath(region, 'raw');
-  console.log(`Регион: ${region.name}`);
   const pin = readPin();
-  const encrypted = JSON.parse(fs.readFileSync(encPath, 'utf8'));
+  const encrypted = JSON.parse(fs.readFileSync(ENC_PATH, 'utf8'));
   const salt = Buffer.from(encrypted.salt, 'base64');
   const iv = Buffer.from(encrypted.iv, 'base64');
   const blob = Buffer.from(encrypted.data, 'base64');
@@ -68,8 +53,8 @@ function main() {
   const records = file.records;
   console.log('1) Расшифровка sales.enc.json: OK,', records.length, 'записей');
 
-  const parsed = readSalesFiles(rawDir);
-  console.log(`\n2) Сырые файлы в ${rawDir}: ${parsed.length}`);
+  const parsed = readSalesFiles();
+  console.log(`\n2) Сырые файлы в ${RAW_DIR}: ${parsed.length}`);
   let noDate = 0;
   for (const source of parsed) {
     console.log(
@@ -79,8 +64,7 @@ function main() {
   }
   check('В сырых файлах нет строк без даты', noDate === 0, `пропущено без даты: ${noDate}`);
 
-  const { taken: allTaken } = selectTakenRecords(parsed);
-  const taken = allTaken.filter((record) => recordInRegion(record, region));
+  const { taken } = selectTakenRecords(parsed);
   console.log('\n3) Построчная сверка после дедупликации Д6:');
   const keyOf = (record) => [record.d, record.a, record.pt, record.p, record.q, record.s].join('|');
   const countBy = (items) => {
@@ -137,19 +121,19 @@ function main() {
   const siteTotal = fileStats(records);
   console.log(`\nИтого: ${rawTotal.rows}↔${siteTotal.rows} строк, ${rawTotal.q}↔${siteTotal.q} шт, ${rawTotal.s}↔${siteTotal.s} ₽`);
 
-  const allFacilities = readFacilities(objectsPath);
-  const allowedAreas = new Set(region.areaCodes);
-  const facilities = allowedAreas.size
-    ? allFacilities.filter((facility) => allowedAreas.has(facility.region))
-    : allFacilities;
+  const regions = enabledRegions();
+  const datasets = readAllRegionData(regions);
+  const districts = combinedDistricts(datasets);
+  const facilities = datasets.flatMap((dataset) => dataset.facilities);
   const importedRegistry = facilities.some((facility) => facility.id && facility.sourceId);
   console.log('\n6) Справочник объектов 2GIS:');
   if (!importedRegistry) {
     console.log('  [WAIT] Справочник старого формата. Для полной проверки выполните npm run facilities:import.');
   } else {
-    const allDistricts = JSON.parse(fs.readFileSync(districtsPath, 'utf8'));
-    const districts = filterDistrictsForRegion(allDistricts, region);
-    const districtNames = new Set(districts.features.map((feature) => feature.properties.name));
+    const districtNames = new Map(datasets.map((dataset) => [
+      dataset.region.slug,
+      new Set(dataset.districts.features.map((feature) => feature.properties.name)),
+    ]));
     const ids = facilities.map((facility) => facility.id);
     const sourceIds = facilities.map((facility) => facility.sourceId);
     check('Уникальные ID', new Set(ids).size === ids.length, `${new Set(ids).size} из ${ids.length}`);
@@ -159,27 +143,32 @@ function main() {
     check(
       'У всех объектов есть адресное поле, район и координаты',
       facilities.every((facility) => typeof facility.address === 'string'
-        && districtNames.has(facility.district)
+        && districtNames.get(facility.region)?.has(facility.district)
         && Number.isFinite(facility.lon) && Number.isFinite(facility.lat)),
       `объектов: ${facilities.length}`,
     );
     check(
-      `Все районы региона ${region.code} представлены в справочнике`,
-      [...districtNames].every((district) => facilities.some((facility) => facility.district === district)),
+      'Все включённые районы представлены в справочнике',
+      datasets.every((dataset) => (
+        dataset.districts.features.every((feature) => (
+          facilities.some((facility) => facility.region === dataset.region.slug
+            && facility.district === feature.properties.name)
+        ))
+      )),
     );
-    const districtShapes = new Map(districts.features.map((feature) => [feature.properties.name, feature.geometry]));
+    const districtShapes = new Map(datasets.flatMap((dataset) => (
+      dataset.districts.features.map((feature) => [
+        `${dataset.region.slug}:${feature.properties.name}`,
+        feature.geometry,
+      ])
+    )));
     const misplaced = facilities.filter((facility) => {
-      const shape = districtShapes.get(facility.district);
+      const shape = districtShapes.get(`${facility.region}:${facility.district}`);
       return !shape || !pointInGeometry([facility.lon, facility.lat], shape);
     });
     check('Каждая точка находится внутри полигона своего района', misplaced.length === 0, `ошибок: ${misplaced.length}`);
 
-    const manualLinksPath = path.resolve(ROOT, region.import?.manualLinks ?? 'src/data/facility-links.manual.json');
-    const matched = matchFacilitiesToSales(taken, facilities, {
-      manualLinks: readManualLinks(manualLinksPath),
-      districts,
-      subjectsByRegion: subjectsByArea(region),
-    });
+    const matched = matchFacilitiesToSales(taken, facilities, { manualLinks: readManualLinks(), districts, regions });
     const facilityIndex = buildFacilityIndex(matched.facilities);
     const duplicateKeys = [...facilityIndex.byMatchKey.values()].filter((matches) => matches.length > 1);
     check('Каждый Excel-ключ ведёт не более чем к одному объекту', duplicateKeys.length === 0, `конфликтов: ${duplicateKeys.length}`);

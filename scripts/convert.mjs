@@ -10,6 +10,8 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 import {
+  ENC_PATH,
+  RAW_DIR,
   ROOT,
   fileStats,
   readPin,
@@ -19,20 +21,16 @@ import {
 import {
   buildFacilityIndex,
   linkSale,
-  readFacilities,
   readManualLinks,
 } from './lib/facility-registry.mjs';
-import { matchFacilitiesToSales, writeFacilityMatchReport } from './lib/facility-matching.mjs';
 import {
-  assertConvertPath,
-  dataPath,
-  filterDistrictsForRegion,
-  recordInRegion,
-  regionFromArgs,
-  reportPaths,
-  subjectsByArea,
-} from './lib/regions.mjs';
+  combinedDistricts,
+  enabledRegions,
+  readAllRegionData,
+} from './lib/region-registry.mjs';
+import { matchFacilitiesToSales, writeFacilityMatchReport } from './lib/facility-matching.mjs';
 
+const OUT_PLAIN_PATH = path.join(ROOT, 'public', 'data', 'sales.json');
 const PBKDF2_ITERATIONS = 100000;
 
 export function toPublicSaleRecord(record, facilityIndex) {
@@ -55,46 +53,28 @@ export function toPublicSaleRecord(record, facilityIndex) {
 }
 
 export function main() {
-  const region = regionFromArgs();
-  assertConvertPath(region);
-  const encPath = dataPath(region, 'sales');
-  const objectsPath = dataPath(region, 'objects');
-  const districtsPath = dataPath(region, 'districts');
-  const rawDir = dataPath(region, 'raw');
-  const outPlainPath = encPath.replace(/\.enc\.json$/u, '.json');
-  console.log(`Регион: ${region.name}`);
-  const parsed = readSalesFiles(rawDir);
-  console.log(`Файлов в ${path.relative(ROOT, rawDir)}: ${parsed.length}`);
+  const parsed = readSalesFiles();
+  console.log(`Файлов в ${path.relative(ROOT, RAW_DIR)}: ${parsed.length}`);
   for (const file of parsed) {
     console.log(
       `  ${file.fileName} [${file.layout}] лист "${file.sheetName}": строк ${file.records.length}, агентов: ${[...file.agents].join(', ')}`,
     );
   }
 
-  const { personalAgents, taken: allTaken } = selectTakenRecords(parsed);
-  const taken = allTaken.filter((record) => recordInRegion(record, region));
-  if (!taken.length) throw new Error(`В Excel нет строк региона ${region.code}; ${encPath} не изменён`);
-  const allFacilities = readFacilities(objectsPath);
-  const allowedAreas = new Set(region.areaCodes);
-  const facilities = allowedAreas.size
-    ? allFacilities.filter((facility) => allowedAreas.has(facility.region))
-    : allFacilities;
+  const { personalAgents, taken } = selectTakenRecords(parsed);
+  const regions = enabledRegions();
+  const datasets = readAllRegionData(regions);
+  const districts = combinedDistricts(datasets);
+  const facilities = datasets.flatMap((dataset) => dataset.facilities);
   const importedRegistry = facilities.some((facility) => facility.id && facility.sourceId);
   let facilityIndex = buildFacilityIndex(facilities);
   let matchReport = null;
 
   if (importedRegistry) {
-    const allDistricts = JSON.parse(fs.readFileSync(districtsPath, 'utf8'));
-    const districts = filterDistrictsForRegion(allDistricts, region);
-    const manualLinksPath = path.resolve(ROOT, region.import?.manualLinks ?? 'src/data/facility-links.manual.json');
-    const matched = matchFacilitiesToSales(taken, facilities, {
-      manualLinks: readManualLinks(manualLinksPath),
-      districts,
-      subjectsByRegion: subjectsByArea(region),
-    });
+    const matched = matchFacilitiesToSales(taken, facilities, { manualLinks: readManualLinks(), districts, regions });
     facilityIndex = buildFacilityIndex(matched.facilities);
     matchReport = matched.report;
-    const paths = writeFacilityMatchReport(matchReport, reportPaths(region));
+    const paths = writeFacilityMatchReport(matchReport);
     console.log(`\nОтчёт сопоставления: ${path.relative(ROOT, paths.markdownPath)}`);
   }
 
@@ -162,7 +142,7 @@ export function main() {
       || a.p.localeCompare(b.p, 'ru'),
   );
 
-  fs.mkdirSync(path.dirname(encPath), { recursive: true });
+  fs.mkdirSync(path.dirname(ENC_PATH), { recursive: true });
   const pin = readPin();
   const payload = JSON.stringify({ meta, records }, null, 1) + '\n';
   const salt = crypto.randomBytes(16);
@@ -171,15 +151,15 @@ export function main() {
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
   const data = Buffer.concat([cipher.update(payload, 'utf8'), cipher.final(), cipher.getAuthTag()]);
   fs.writeFileSync(
-    encPath,
+    ENC_PATH,
     JSON.stringify({ salt: salt.toString('base64'), iv: iv.toString('base64'), data: data.toString('base64') }) + '\n',
     'utf8',
   );
-  if (fs.existsSync(outPlainPath)) fs.rmSync(outPlainPath);
+  if (fs.existsSync(OUT_PLAIN_PATH)) fs.rmSync(OUT_PLAIN_PATH);
 
   console.log(`\nИтого: ${meta.rows} строк, ${total.q} шт, ${total.s} ₽, период ${meta.from}..${meta.to}`);
-  console.log(`Записано: ${path.relative(ROOT, encPath)} (AES-256-GCM, ключ из кода доступа)`);
-  console.log(`Справочник: ${path.relative(ROOT, objectsPath)}`);
+  console.log(`Записано: ${path.relative(ROOT, ENC_PATH)} (AES-256-GCM, ключ из кода доступа)`);
+  console.log(`Справочники регионов: ${regions.map((region) => region.slug).join(', ')}`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main();

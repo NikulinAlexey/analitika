@@ -135,3 +135,29 @@ test('запись без ИНН и названия получает отчёт
   assert.equal(matched.report.summary.unmatchedRecords, 1);
   assert.equal(toPublicSaleRecord(record, buildFacilityIndex(matched.facilities)).o, null);
 });
+
+test('сопоставление использует регион из реестра, а не название района', () => {
+  const moscow = {
+    slug: 'moscow',
+    name: 'Москва',
+    shortName: 'Москва',
+    enabled: true,
+    salesSubjects: ['Москва'],
+    geocoderRegion: 'Москва',
+    center: [37.6, 55.7],
+    zoom: 9,
+    districts: ['Центральный'],
+    files: { districts: 'districts.geojson', objects: 'objects.json', meta: 'meta.json' },
+  };
+  const moscowDistricts = {
+    features: [{ ...districts.features[0], properties: { name: 'Центральный', region: 'moscow' } }],
+  };
+  const object = { ...facility('moscow-branch', 'Ригла'), region: 'moscow' };
+  const record = sale({ sub: 'Москва', ct: 'Москва', address: 'Москва, Невский проспект, 1' });
+  const matched = matchFacilitiesToSales([record], [object], {
+    districts: moscowDistricts,
+    regions: [moscow],
+  });
+  assert.equal(matched.report.summary.auto, 1);
+  assert.equal(matched.report.participants[0].facility.sourceId, 'moscow-branch');
+});

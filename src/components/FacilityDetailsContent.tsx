@@ -16,20 +16,20 @@ const fmtInt = new Intl.NumberFormat('ru-RU');
 
 interface Props {
   facility: Facility;
+  regionName: string;
   records: SaleRecord[];
   period: Period;
   periods: string[];
-  regionName?: string;
   onPeriodChange: (period: Period) => void;
   onClose: () => void;
 }
 
 export default function FacilityDetailsContent({
   facility,
+  regionName,
   records,
   period,
   periods,
-  regionName,
   onPeriodChange,
   onClose,
 }: Props) {
@@ -54,9 +54,7 @@ export default function FacilityDetailsContent({
             <MapPin size={16} aria-hidden="true" />
             <span>{facility.address}</span>
           </div>
-          <span className="facility-details__district">
-            {facility.district}{regionName ? `, ${regionName}` : ''}
-          </span>
+          <span className="facility-details__district">{facility.district}, {regionName}</span>
         </div>
         <button type="button" className="facility-details__close" onClick={onClose} aria-label="Закрыть карточку объекта">
           <X size={20} />

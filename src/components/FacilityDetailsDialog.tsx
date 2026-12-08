@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { Facility } from '../types';
 import type { Period, SaleRecord } from '../types/sales';
 import { useIsMobile } from '../hooks/use-mobile';
@@ -17,10 +18,10 @@ import {
 
 interface Props {
   facility: Facility | null;
+  regionName: string;
   records: SaleRecord[];
   period: Period;
   periods: string[];
-  regionName?: string;
   onPeriodChange: (period: Period) => void;
   onClose: () => void;
 }
@@ -28,25 +29,28 @@ interface Props {
 export default function FacilityDetailsDialog(props: Props) {
   const isMobile = useIsMobile();
   const { facility, onClose } = props;
-  if (!facility) return null;
-  const content = <FacilityDetailsContent {...props} facility={facility} />;
+  const [lastFacility, setLastFacility] = useState<Facility | null>(facility);
+  if (facility && facility !== lastFacility) setLastFacility(facility);
+  const displayedFacility = facility ?? lastFacility;
+  if (!displayedFacility) return null;
+  const content = <FacilityDetailsContent {...props} facility={displayedFacility} />;
   const handleOpenChange = (open: boolean) => {
     if (!open) onClose();
   };
 
   return isMobile ? (
-    <Drawer open onOpenChange={handleOpenChange} direction="bottom">
+    <Drawer open={Boolean(facility)} onOpenChange={handleOpenChange} direction="bottom">
       <DrawerContent className="facility-drawer">
-        <DrawerTitle className="sr-only">{facility.name}</DrawerTitle>
-        <DrawerDescription className="sr-only">{facility.address}</DrawerDescription>
+        <DrawerTitle className="sr-only">{displayedFacility.name}</DrawerTitle>
+        <DrawerDescription className="sr-only">{displayedFacility.address}</DrawerDescription>
         {content}
       </DrawerContent>
     </Drawer>
   ) : (
-    <Dialog open onOpenChange={handleOpenChange}>
+    <Dialog open={Boolean(facility)} onOpenChange={handleOpenChange}>
       <DialogContent className="facility-dialog" showCloseButton={false}>
-        <DialogTitle className="sr-only">{facility.name}</DialogTitle>
-        <DialogDescription className="sr-only">{facility.address}</DialogDescription>
+        <DialogTitle className="sr-only">{displayedFacility.name}</DialogTitle>
+        <DialogDescription className="sr-only">{displayedFacility.address}</DialogDescription>
         {content}
       </DialogContent>
     </Dialog>

@@ -1,13 +1,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import XLSX from 'xlsx';
+import { ROOT, districtFromAddress, readRegionManifest, regionForSubject } from './region-registry.mjs';
 
-export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+export { ROOT } from './region-registry.mjs';
 export const RAW_DIR = path.join(ROOT, 'src', 'rawData');
 export const ENC_PATH = path.join(ROOT, 'public', 'data', 'sales.enc.json');
-export const OBJECTS_PATH = path.join(ROOT, 'public', 'data', 'objects.json');
-export const DISTRICTS_PATH = path.join(ROOT, 'public', 'data', 'districts.geojson');
 export const PIN_PATH = path.join(ROOT, 'scripts', 'access.pin');
 
 export const COL = {
@@ -50,10 +48,7 @@ export function toISODate(value) {
   return null;
 }
 
-export function loDistrictFromAddress(address) {
-  const match = address.match(/([А-ЯЁ][а-яё\-]+)\s+(?:р-н|район)/u);
-  return match ? `${match[1]} район` : null;
-}
+const REGION_MANIFEST = readRegionManifest();
 
 export function parseFile(filePath, fileName) {
   const workbook = XLSX.readFile(filePath, { cellDates: false });
@@ -95,8 +90,9 @@ export function parseFile(filePath, fileName) {
     const subject = norm(get(row, COL.subject)).replace(/^г\s*[.]?\s*/u, '');
     const address = norm(addressIndex != null && addressIndex < row.length ? row[addressIndex] : null);
     let district = norm(get(row, COL.cityDistrict)).replace(/^р-\s*н\s+/u, '');
-    if (!district && subject === 'Ленинградская область' && address) {
-      district = loDistrictFromAddress(address) ?? '';
+    if (!district && address) {
+      const region = regionForSubject(subject, REGION_MANIFEST);
+      if (region) district = districtFromAddress(address, region) ?? '';
     }
     const city = norm(get(row, COL.city));
     records.push({

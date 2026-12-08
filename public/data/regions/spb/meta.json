@@ -1,0 +1,13 @@
+{
+  "status": "legacy",
+  "updatedAt": null,
+  "districtsUpdatedAt": "2026-12-08T08:13:02.496Z",
+  "districts": 18,
+  "facilities": {
+    "total": 159,
+    "pharmacy": 124,
+    "clinic": 35
+  },
+  "lastImport": null,
+  "slug": "spb"
+}

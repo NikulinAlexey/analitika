@@ -1,6 +1,6 @@
 import { CalendarDays, LogOut, Menu } from 'lucide-react';
 import type { Period } from '../types/sales';
-import type { RegionDefinition, ResolvedRegion } from '../data/regions';
+import type { RegionDefinition } from '../types';
 import { periodLabel, periodShortLabel } from '../data/periods';
 import { useIsMobile } from '../hooks/use-mobile';
 import {
@@ -14,16 +14,14 @@ import {
 } from './ui/dropdown-menu';
 
 interface Props {
+  regions: RegionDefinition[];
+  regionSlug: string;
+  onRegionChange: (slug: string) => void;
   tab: 'map' | 'data';
   onTabChange: (tab: 'map' | 'data') => void;
   period: Period;
   periods: string[];
   onPeriodChange: (period: Period) => void;
-  region: ResolvedRegion;
-  regions: RegionDefinition[];
-  subtitle: string;
-  mapEnabled: boolean;
-  onRegionChange: (code: string) => void;
   showPharmacies: boolean;
   showClinics: boolean;
   onTogglePharmacies: () => void;
@@ -32,16 +30,14 @@ interface Props {
 }
 
 export default function AppHeader({
+  regions,
+  regionSlug,
+  onRegionChange,
   tab,
   onTabChange,
   period,
   periods,
   onPeriodChange,
-  region,
-  regions,
-  subtitle,
-  mapEnabled,
-  onRegionChange,
   showPharmacies,
   showClinics,
   onTogglePharmacies,
@@ -60,7 +56,7 @@ export default function AppHeader({
         </span>
         <div>
           <h1>Медицинская аналитика</h1>
-          <p>{subtitle}</p>
+          <p>Аналитика по регионам</p>
         </div>
       </div>
 
@@ -73,13 +69,13 @@ export default function AppHeader({
         <label className="field topbar__region">
           <span>Регион</span>
           <select
-            value={region.code}
+            value={regionSlug}
             onChange={(event) => onRegionChange(event.target.value)}
             className="field__select"
-            aria-label="Регион"
+            aria-label="Выбрать регион"
           >
-            {regions.map((item) => (
-              <option key={item.code} value={item.code}>{isMobile ? item.shortName : item.name}</option>
+            {regions.map((region) => (
+              <option key={region.slug} value={region.slug}>{region.name}</option>
             ))}
           </select>
         </label>
@@ -111,7 +107,7 @@ export default function AppHeader({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" sideOffset={7} className="z-[1100] mobile-menu">
               <DropdownMenuLabel>Медицинская аналитика</DropdownMenuLabel>
-              {tab === 'map' && mapEnabled && (
+              {tab === 'map' && (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuLabel>Показывать на карте</DropdownMenuLabel>

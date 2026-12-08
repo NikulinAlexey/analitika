@@ -9,6 +9,47 @@ export interface DistrictProperties {
 export type DistrictFeature = Feature<Polygon | MultiPolygon, DistrictProperties>;
 export type DistrictsData = FeatureCollection<Polygon | MultiPolygon, DistrictProperties>;
 
+export interface RegionDefinition {
+  slug: string;
+  name: string;
+  shortName: string;
+  enabled: boolean;
+  salesSubjects: string[];
+  geocoderRegion: string;
+  center: [number, number];
+  zoom: number;
+  districts: string[];
+  files: {
+    districts: string;
+    objects: string;
+    meta: string;
+  };
+}
+
+export interface RegionManifest {
+  schemaVersion: 1;
+  regions: RegionDefinition[];
+}
+
+export interface RegionMeta {
+  slug: string;
+  status: 'legacy' | 'ready';
+  updatedAt: string | null;
+  districtsUpdatedAt?: string;
+  districts: number;
+  facilities: {
+    total: number;
+    pharmacy: number;
+    clinic: number;
+  };
+  lastImport?: {
+    online: boolean;
+    cacheHits: number;
+    apiRequests: number;
+    maxRequests: number;
+  } | null;
+}
+
 export type FacilityType = 'pharmacy' | 'clinic';
 export type FacilityRegion = string;
 

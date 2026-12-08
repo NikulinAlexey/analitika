@@ -3,11 +3,14 @@ import type { Period, SaleRecord } from '../types/sales';
 
 type FacilityInput = Partial<Facility> & Pick<Facility, 'name' | 'type' | 'district' | 'lon' | 'lat'>;
 
-export function normalizeFacilities(value: unknown): Facility[] {
+export function normalizeFacilities(value: unknown, regionSlug: string): Facility[] {
   if (!Array.isArray(value)) throw new Error('Справочник objects.json должен содержать массив');
   return value.map((input: FacilityInput, index) => {
     if (!input.name || !['pharmacy', 'clinic'].includes(input.type) || !input.district) {
       throw new Error(`Некорректный объект objects.json с индексом ${index}`);
+    }
+    if (input.region && input.region !== regionSlug) {
+      throw new Error(`Объект ${input.name} относится к ${input.region}, ожидался ${regionSlug}`);
     }
     for (const coordinate of [input.lon, input.lat]) {
       if (!Number.isFinite(coordinate)) throw new Error(`Некорректные координаты объекта ${input.name}`);
@@ -15,7 +18,7 @@ export function normalizeFacilities(value: unknown): Facility[] {
     return {
       id: input.id ?? `legacy-${index}-${input.lon}-${input.lat}`,
       type: input.type,
-      region: input.region ?? (input.district.endsWith('район') ? 'lo' : 'spb'),
+      region: regionSlug,
       name: input.name,
       legalName: input.legalName,
       address: input.address?.trim() || (input.source === '2gis'

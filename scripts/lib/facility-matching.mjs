@@ -8,30 +8,20 @@ import {
   normalizeLegalName,
 } from './facility-registry.mjs';
 import { norm, ROOT } from './sales-source.mjs';
+import { enabledRegions, regionForSubject } from './region-registry.mjs';
 
 export const MATCH_REPORT_DIR = path.join(ROOT, 'reports');
 export const MATCH_REPORT_JSON = path.join(MATCH_REPORT_DIR, 'facility-matching.json');
 export const MATCH_REPORT_MD = path.join(MATCH_REPORT_DIR, 'facility-matching.md');
 
-function regionForRecord(record, subjectsByRegion = {}) {
-  const subject = norm(record.sub).toLowerCase().replaceAll('ё', 'е');
-  for (const [region, subjects] of Object.entries(subjectsByRegion)) {
-    if (subjects.some((item) => norm(item).toLowerCase().replaceAll('ё', 'е') === subject)) return region;
-  }
-  // Обратная совместимость для вызовов без конфигурации региона.
-  if (subject.includes('санкт-петербург')) return 'spb';
-  if (subject.includes('ленинградская область')) return 'lo';
-  return null;
-}
-
-function addParticipantRecord(participant, record, districts, subjectsByRegion) {
+function addParticipantRecord(participant, record, districts, regions) {
   participant.rows += 1;
   participant.packs += record.q ?? 0;
   participant.amount += record.s ?? 0;
   if (record.address) participant.addresses.add(record.address);
   if (record.pt) participant.legalNames.add(record.pt);
   if (record.n && record.n !== 'Others') participant.networks.add(record.n);
-  const region = regionForRecord(record, subjectsByRegion);
+  const region = regionForSubject(record.sub, { regions })?.slug ?? null;
   if (region) participant.regions.add(region);
   const district = districts && record.dst
     ? canonicalDistrict(record.dst, districts.features ?? districts, region ?? undefined)
@@ -39,7 +29,7 @@ function addParticipantRecord(participant, record, districts, subjectsByRegion) 
   if (district) participant.districts.add(district);
 }
 
-export function buildSalesParticipants(records, districts = null, subjectsByRegion = {}) {
+export function buildSalesParticipants(records, districts = null, regions = enabledRegions()) {
   const byKey = new Map();
   const missingKey = [];
   for (const record of records) {
@@ -59,7 +49,7 @@ export function buildSalesParticipants(records, districts = null, subjectsByRegi
       regions: new Set(),
       districts: new Set(),
     };
-    addParticipantRecord(participant, record, districts, subjectsByRegion);
+    addParticipantRecord(participant, record, districts, regions);
     byKey.set(matchKey, participant);
   }
   return { participants: [...byKey.values()], missingKey };
@@ -82,7 +72,12 @@ function publicParticipant(participant) {
   };
 }
 
-function candidateIndex(facilities) {
+function regionNames(slug, regions) {
+  const region = regions.find((candidate) => candidate.slug === slug);
+  return region ? [region.name, region.geocoderRegion, ...region.salesSubjects] : [];
+}
+
+function candidateIndex(facilities, regions) {
   const byDistrict = new Map();
   const byRegion = new Map();
   const add = (map, key, facility) => {
@@ -92,10 +87,11 @@ function candidateIndex(facilities) {
   };
   for (const facility of facilities) {
     if (facility.type !== 'pharmacy' || !facility.address) continue;
-    const address = addressForMatch(facility.address, facility.district);
+    const names = regionNames(facility.region, regions);
+    const address = addressForMatch(facility.address, facility.district, names);
     if (!address) continue;
     add(byDistrict, `${facility.district}|${address}`, facility);
-    add(byRegion, `${facility.region}|${addressForMatch(facility.address, '')}`, facility);
+    add(byRegion, `${facility.region}|${addressForMatch(facility.address, '', names)}`, facility);
   }
   return { byDistrict, byRegion };
 }
@@ -104,16 +100,20 @@ function uniqueFacilities(facilities) {
   return [...new Map(facilities.filter(Boolean).map((facility) => [facility.id, facility])).values()];
 }
 
-function addressCandidates(participant, index) {
+function addressCandidates(participant, index, regions) {
   const result = [];
   for (const address of participant.addresses) {
     if (participant.districts.size) {
       for (const district of participant.districts) {
-        result.push(...(index.byDistrict.get(`${district}|${addressForMatch(address, district)}`) ?? []));
+        for (const region of participant.regions) {
+          const names = regionNames(region, regions);
+          result.push(...(index.byDistrict.get(`${district}|${addressForMatch(address, district, names)}`) ?? []));
+        }
       }
     } else {
       for (const region of participant.regions) {
-        result.push(...(index.byRegion.get(`${region}|${addressForMatch(address, '')}`) ?? []));
+        const names = regionNames(region, regions);
+        result.push(...(index.byRegion.get(`${region}|${addressForMatch(address, '', names)}`) ?? []));
       }
     }
   }
@@ -141,7 +141,7 @@ function emptyParticipantResult(participant, status) {
 }
 
 export function matchFacilitiesToSales(records, facilities, options = {}) {
-  const { manualLinks = [], districts = null } = options;
+  const { manualLinks = [], districts = null, regions = enabledRegions() } = options;
   const districtFeatures = districts?.features ?? districts;
   const nextFacilities = facilities.map((facility) => {
     const { matchKey: _matchKey, ...rest } = facility;
@@ -167,8 +167,8 @@ export function matchFacilitiesToSales(records, facilities, options = {}) {
     }
   }
 
-  const { participants, missingKey } = buildSalesParticipants(records, districtFeatures, options.subjectsByRegion);
-  const index = candidateIndex(nextFacilities);
+  const { participants, missingKey } = buildSalesParticipants(records, districtFeatures, regions);
+  const index = candidateIndex(nextFacilities, regions);
   const results = [];
   for (const participant of participants) {
     const manualFacility = manualByKey.get(participant.matchKey);
@@ -196,7 +196,7 @@ export function matchFacilitiesToSales(records, facilities, options = {}) {
       continue;
     }
 
-    const candidates = addressCandidates(participant, index);
+    const candidates = addressCandidates(participant, index, regions);
     let facility = null;
     let matchedBy = null;
     if (candidates.length === 1) {

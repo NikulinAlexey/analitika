@@ -21,7 +21,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-.app { display: flex; flex-direction: column; height: 100dvh; }
+.app { display: flex; flex-direction: column; height: 100dvh; overflow: hidden; }
 
 // ---------- Шапка ----------
 .topbar {
@@ -74,7 +74,7 @@ body {
 }
 
 // ---------- Каркас ----------
-.layout { display: flex; flex: 1; min-height: 0; position: relative; }
+.layout { display: flex; flex: 1; min-height: 0; position: relative; overflow: hidden; }
 .map-wrap { flex: 1; position: relative; transition: margin-right 0.25s ease; min-width: 0; }
 
 .map-chips {
@@ -118,6 +118,15 @@ body {
   .panel { position: relative; transform: none; box-shadow: none; }
   .panel:not(.is-open) { display: none; }
 }
+
+.region-meta {
+  margin: 14px 14px 0; padding: 10px 14px;
+  display: flex; flex-direction: column; gap: 2px;
+  border: 1px solid $line; border-radius: $radius;
+  background: rgba(255,255,255,0.55);
+  font-size: 12px; color: $ink-soft;
+}
+.region-meta strong { color: $ink; font-size: 13px; }
 
 // ---------- Карточка района ----------
 .district-card {
@@ -343,11 +352,31 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
   max-width: 620px; max-height: 85dvh; padding: 0; overflow: hidden;
   border: 1px solid $line; border-radius: 18px; background: $paper; color: $ink;
   box-shadow: 0 24px 70px rgba(22,48,58,0.3);
+  will-change: transform, opacity;
+  &[data-state="open"] { animation: facility-dialog-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both; }
+  &[data-state="closed"] { animation: facility-dialog-out 200ms cubic-bezier(0.4, 0, 1, 1) both; }
 }
 .facility-drawer {
   height: 88dvh; max-height: 88dvh; padding: 0; overflow: hidden;
   border-top: 1px solid $line; border-radius: 20px 20px 0 0;
   background: $paper; color: $ink; box-shadow: 0 -18px 50px rgba(22,48,58,0.2);
+  transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms ease !important;
+  will-change: transform, opacity;
+  &[data-state="open"] { opacity: 1; }
+  &[data-state="closed"] { opacity: 0; }
+}
+
+@keyframes facility-dialog-in {
+  from { opacity: 0; transform: translate(-50%, calc(-50% + 24px)); }
+  to { opacity: 1; transform: translate(-50%, -50%); }
+}
+@keyframes facility-dialog-out {
+  from { opacity: 1; transform: translate(-50%, -50%); }
+  to { opacity: 0; transform: translate(-50%, calc(-50% + 16px)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .facility-dialog,
+  .facility-drawer { animation: none !important; transition: none !important; }
 }
 .facility-details { display: flex; flex: 1; flex-direction: column; min-height: 0; }
 .facility-details__header {
@@ -506,6 +535,16 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
   }
   .tabs { flex: 0 0 auto; gap: 2px; padding: 2px; border-radius: 9px; }
   .tab { min-height: 32px; padding: 0 7px; border-radius: 7px; font-size: 12px; white-space: nowrap; }
+  .topbar__region {
+    flex: 1 1 104px; min-width: 64px; max-width: 144px; display: block;
+  }
+  .topbar__region > span { display: none; }
+  .topbar__region .field__select {
+    width: 100%; min-width: 0; min-height: 34px; height: 34px;
+    padding: 0 22px 0 8px; border-radius: 9px; font-size: 12px;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    background-position: right 7px center;
+  }
   .topbar__period {
     position: relative; flex: 0 1 96px; min-width: 76px; max-width: 104px;
     display: block; font-size: 12px;

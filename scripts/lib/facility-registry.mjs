@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { norm, OBJECTS_PATH, ROOT } from './sales-source.mjs';
+import { norm, ROOT } from './sales-source.mjs';
 
 export const MANUAL_LINKS_PATH = path.join(ROOT, 'src', 'data', 'facility-links.manual.json');
 
@@ -42,13 +42,19 @@ export function normalizeDistrictName(value) {
     .trim();
 }
 
-export function addressForMatch(value, district) {
+export function addressForMatch(value, district, regionNames = []) {
   let address = normalizeAddress(value)
     .replace(/(?<![a-zа-я0-9])д (?=\d)/gu, '')
     .replace(/^(?:россия |рф )/u, '')
     .replace(/^г /u, '')
     .replace(/^(?:санкт петербург|ленинградская область)(?: г)? /u, '')
     .replace(/^(?:санкт петербург|ленинградская область)(?: г)? /u, '');
+  for (const regionName of regionNames) {
+    const normalizedRegion = normalizeAddress(regionName);
+    if (normalizedRegion && address.startsWith(`${normalizedRegion} `)) {
+      address = address.slice(normalizedRegion.length + 1);
+    }
+  }
   const normalizedDistrict = normalizeDistrictName(district);
   if (normalizedDistrict) {
     address = address
@@ -74,7 +80,8 @@ export function facilityIdFromSource(type, sourceId) {
   return `${prefix}-${hash}`;
 }
 
-export function readFacilities(filePath = OBJECTS_PATH) {
+export function readFacilities(filePath) {
+  if (!filePath) throw new Error('Укажите путь к региональному objects.json');
   if (!fs.existsSync(filePath)) return [];
   const value = JSON.parse(fs.readFileSync(filePath, 'utf8'));
   if (!Array.isArray(value)) throw new Error(`${filePath} должен содержать массив объектов`);
