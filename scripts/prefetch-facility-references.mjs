@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import {
@@ -6,6 +7,10 @@ import {
   resolveDistrictReference,
   resolveRubric,
 } from './import-facilities.mjs';
+import {
+  MATCH_REPORT_JSON,
+  MATCH_REPORT_MD,
+} from './lib/facility-matching.mjs';
 import {
   enabledRegions,
   readRegionDistricts,
@@ -34,6 +39,38 @@ function referencesOnly(request) {
   };
   guarded.getStats = () => statsOf(request);
   return guarded;
+}
+
+export function writeDeferredFacilityMatchReport(report, options = {}) {
+  const jsonPath = options.jsonPath ?? MATCH_REPORT_JSON;
+  const markdownPath = options.markdownPath ?? MATCH_REPORT_MD;
+  const districts = report.regions.reduce((sum, region) => sum + region.districts.length, 0);
+  const deferred = {
+    version: 1,
+    status: 'deferred',
+    generatedAt: report.generatedAt,
+    reason: 'Сопоставление Excel и 2GIS будет выполнено после импорта объектов через Places API.',
+    references: {
+      status: report.status,
+      districts,
+      errors: report.errors.length,
+    },
+  };
+  writeJsonAtomic(jsonPath, deferred);
+  const markdown = [
+    '# Сопоставление Excel и 2GIS',
+    '',
+    'Сопоставление отложено до импорта объектов через Places API.',
+    'В этом запуске получались только идентификаторы районов и рубрик; новые связи продаж не создавались.',
+    '',
+    `- Статус справочников: ${report.status}.`,
+    `- Районов с идентификаторами: ${districts}.`,
+    `- Ошибок справочного импорта: ${report.errors.length}.`,
+    '',
+  ].join('\n');
+  fs.mkdirSync(path.dirname(markdownPath), { recursive: true });
+  fs.writeFileSync(markdownPath, markdown);
+  return { jsonPath, markdownPath };
 }
 
 export async function prefetchFacilityReferences(request, regions, options = {}) {
@@ -118,6 +155,7 @@ export async function main() {
   const request = createClient(apiKey, { online: true, maxRequests });
   console.log(`Справочный импорт: ${regions.map((region) => region.slug).join(', ')}; Places API запрещён.`);
   const report = await prefetchFacilityReferences(request, regions);
+  writeDeferredFacilityMatchReport(report);
   const districts = report.regions.reduce((sum, region) => sum + region.districts.length, 0);
   console.log(`Районов с идентификаторами: ${districts}; ошибок: ${report.errors.length}.`);
   console.log(`2GIS: кэш ${report.stats.cacheHits}; API-запросов ${report.stats.apiRequests}/${report.stats.maxRequests}.`);
