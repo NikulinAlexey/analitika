@@ -317,7 +317,7 @@ export async function fetchDistrictCategory(feature, reference, rubric, type, re
     if (fetched < total && (items.length < PAGE_SIZE || newRawItems === 0)) {
       throw new Error(`2GIS: неполная или повторяющаяся пагинация, ${feature.properties.name}, ${rubric.name}, страница ${page}`);
     }
-    if (items.length < PAGE_SIZE) break;
+    if (items.length < PAGE_SIZE || fetched >= total) break;
     page++;
     if (page > MAX_PAGE) throw new Error(`2GIS: превышен лимит страниц для ${feature.properties.name}, ${rubric.name}: страница ${page}, total=${total}, получено ${fetched}`);
   }
