@@ -243,6 +243,40 @@ test('переполненная область разбивается на че
   assert.equal(imported.facilities.length, 0);
 });
 
+test('рост total свыше 50 на следующей странице запускает разбиение области', async () => {
+  let parentPolygon;
+  let parentCalls = 0;
+  const childPolygons = [];
+  const request = async (_endpoint, parameters) => {
+    parentPolygon ??= parameters.polygon;
+    if (parameters.polygon === parentPolygon) {
+      parentCalls++;
+      const page = Number(parameters.page);
+      const items = Array.from({ length: 10 }, (_, index) => (
+        branch(`overflow-${page}-${index}`, `Аптека ${page}-${index}`, 'Адрес')
+      ));
+      return response(items, page === 1 ? 50 : 51);
+    }
+    childPolygons.push(parameters.polygon);
+    return response([]);
+  };
+  const imported = await fetchDistrictCategory(
+    feature,
+    { districtId: 'district-1', regionId: '38' },
+    { id: 'rubric-ph', name: 'аптеки' },
+    'pharmacy',
+    request,
+    {
+      log: () => {},
+      districts,
+      bounds: { minLon: 30, minLat: 59, maxLon: 31, maxLat: 60 },
+    },
+  );
+  assert.equal(parentCalls, 2);
+  assert.equal(childPolygons.length, 4);
+  assert.equal(imported.facilities.length, 0);
+});
+
 test('multi-region импорт сохраняет успешный регион при ошибке следующего', async (t) => {
   const root = temporaryCache(t);
   const moscow = {
