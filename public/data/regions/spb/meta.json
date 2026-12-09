@@ -1,13 +1,18 @@
 {
-  "status": "legacy",
-  "updatedAt": null,
+  "status": "ready",
+  "updatedAt": "2026-12-09T14:25:45.242Z",
   "districtsUpdatedAt": "2026-12-08T08:13:02.496Z",
   "districts": 18,
   "facilities": {
-    "total": 159,
-    "pharmacy": 124,
-    "clinic": 35
+    "total": 3530,
+    "pharmacy": 2917,
+    "clinic": 613
   },
-  "lastImport": null,
+  "lastImport": {
+    "online": true,
+    "cacheHits": 860,
+    "apiRequests": 0,
+    "maxRequests": 100
+  },
   "slug": "spb"
 }
