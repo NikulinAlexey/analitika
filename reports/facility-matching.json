@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "status": "deferred",
+  "generatedAt": "2026-12-09T11:27:09.966Z",
+  "reason": "Сопоставление Excel и 2GIS будет выполнено после импорта объектов через Places API.",
+  "references": {
+    "status": "failed",
+    "districts": 8,
+    "errors": 26
+  }
+}
