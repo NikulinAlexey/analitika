@@ -75,8 +75,10 @@ test('mock-импорт получает обе рубрики и строит �
   assert.deepEqual(new Set(imported.facilities.map((item) => item.type)), new Set(['pharmacy', 'clinic']));
   assert.equal(imported.facilities.find((item) => item.sourceId === 'ph-1').id, facilityIdFromSource('pharmacy', 'ph-1'));
   assert.equal(imported.coverage[0].districtId, 'district-1');
-  assert.ok(calls.filter((call) => call.endpoint === '/3.0/items').every((call) => (
-    call.parameters.district_id === 'district-1' && call.parameters.region_id === '38'
+  const placesCalls = calls.filter((call) => call.endpoint === '/3.0/items');
+  assert.ok(placesCalls.length > 0);
+  assert.ok(placesCalls.every((call) => (
+    call.parameters.district_id === 'district-1' && !Object.hasOwn(call.parameters, 'region_id')
   )));
   const clinicCall = calls.find((call) => call.endpoint === '/3.0/items' && call.parameters.rubric_id.includes('rubric-cl'));
   assert.equal(clinicCall.parameters.rubric_id, 'rubric-cl-adult,rubric-cl-child');
@@ -210,9 +212,13 @@ test('частичное обновление сохраняет объекты 
 
 test('только переполненная область разбивается на четыре запроса', async () => {
   let calls = 0;
+  const polygonParameters = [];
   const request = async (_endpoint, parameters) => {
     calls++;
-    if (parameters.polygon) return response([]);
+    if (parameters.polygon) {
+      polygonParameters.push(parameters);
+      return response([]);
+    }
     return response(Array.from({ length: 10 }, (_, index) => branch(`ph-${index}`, `Аптека ${index}`, 'Адрес')), 51);
   };
   const imported = await fetchDistrictCategory(
@@ -224,6 +230,10 @@ test('только переполненная область разбивает�
     { log: () => {}, districts },
   );
   assert.equal(calls, 5);
+  assert.equal(polygonParameters.length, 4);
+  assert.ok(polygonParameters.every((parameters) => (
+    parameters.region_id === '38' && !Object.hasOwn(parameters, 'district_id')
+  )));
   assert.equal(imported.facilities.length, 0);
 });
 
