@@ -124,13 +124,19 @@ function main() {
   const regions = enabledRegions();
   const datasets = readAllRegionData(regions);
   const districts = combinedDistricts(datasets);
-  const facilities = datasets.flatMap((dataset) => dataset.facilities);
-  const importedRegistry = facilities.some((facility) => facility.id && facility.sourceId);
+  const importedDatasets = datasets.filter((dataset) => (
+    dataset.facilities.some((facility) => facility.id && facility.sourceId)
+  ));
+  const facilities = importedDatasets.flatMap((dataset) => dataset.facilities);
+  const importedRegistry = importedDatasets.length > 0;
   console.log('\n6) Справочник объектов 2GIS:');
+  for (const dataset of datasets.filter((item) => !importedDatasets.includes(item))) {
+    console.log(`  [WAIT] ${dataset.region.slug}: справочник старого формата, проверка отложена до импорта региона.`);
+  }
   if (!importedRegistry) {
     console.log('  [WAIT] Справочник старого формата. Для полной проверки выполните npm run facilities:import.');
   } else {
-    const districtNames = new Map(datasets.map((dataset) => [
+    const districtNames = new Map(importedDatasets.map((dataset) => [
       dataset.region.slug,
       new Set(dataset.districts.features.map((feature) => feature.properties.name)),
     ]));
@@ -149,14 +155,14 @@ function main() {
     );
     check(
       'Все включённые районы представлены в справочнике',
-      datasets.every((dataset) => (
+      importedDatasets.every((dataset) => (
         dataset.districts.features.every((feature) => (
           facilities.some((facility) => facility.region === dataset.region.slug
             && facility.district === feature.properties.name)
         ))
       )),
     );
-    const districtShapes = new Map(datasets.flatMap((dataset) => (
+    const districtShapes = new Map(importedDatasets.flatMap((dataset) => (
       dataset.districts.features.map((feature) => [
         `${dataset.region.slug}:${feature.properties.name}`,
         feature.geometry,
