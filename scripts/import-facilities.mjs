@@ -367,7 +367,7 @@ function sortFacilities(facilities) {
     a.district.localeCompare(b.district, 'ru')
     || a.type.localeCompare(b.type, 'ru')
     || a.name.localeCompare(b.name, 'ru')
-    || a.sourceId.localeCompare(b.sourceId, 'ru')
+    || a.sourceId.localeCompare(b.sourceId)
   ));
 }
 
