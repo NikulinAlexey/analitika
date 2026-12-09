@@ -1,0 +1,1413 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-09T11:34:06.882Z",
+  "status": "failed",
+  "regions": [
+    {
+      "slug": "spb",
+      "name": "Санкт-Петербург",
+      "districts": [
+        {
+          "name": "Адмиралтейский",
+          "districtId": "5348634442858519",
+          "regionId": "38",
+          "rubrics": {
+            "pharmacy": {
+              "id": "207",
+              "name": "аптеки"
+            },
+            "clinic": {
+              "id": "225,224,226,112853",
+              "name": "поликлиники"
+            }
+          }
+        },
+        {
+          "name": "Василеостровский",
+          "districtId": "5348634442858499",
+          "regionId": "38",
+          "rubrics": {
+            "pharmacy": {
+              "id": "207",
+              "name": "аптеки"
+            },
+            "clinic": {
+              "id": "225,224,226,112853",
+              "name": "поликлиники"
+            }
+          }
+        },
+        {
+          "name": "Выборгский",
+          "districtId": "5348634442858520",
+          "regionId": "38",
+          "rubrics": {
+            "pharmacy": {
+              "id": "207",
+              "name": "аптеки"
+            },
+            "clinic": {
+              "id": "225,224,226,112853",
+              "name": "поликлиники"
+            }
+          }
+        },
+        {
+          "name": "Красногвардейский",
+          "districtId": "5348634442858521",
+          "regionId": "38",
+          "rubrics": {
+            "pharmacy": {
+              "id": "207",
+              "name": "аптеки"
+            },
+            "clinic": {
+              "id": "225,224,226,112853",
+              "name": "поликлиники"
+            }
+          }
+        },
+        {
+          "name": "Петроградский",
+          "districtId": "5348634442858500",
+          "regionId": "38",
+          "rubrics": {
+            "pharmacy": {
+              "id": "207",
+              "name": "аптеки"
+            },
+            "clinic": {
+              "id": "225,224,226,112853",
+              "name": "поликлиники"
+            }
+          }
+        },
+        {
+          "name": "Пушкинский",
+          "districtId": "5348634442858516",
+          "regionId": "38",
+          "rubrics": {
+            "pharmacy": {
+              "id": "207",
+              "name": "аптеки"
+            },
+            "clinic": {
+              "id": "225,224,226,112853",
+              "name": "поликлиники"
+            }
+          }
+        },
+        {
+          "name": "Фрунзенский",
+          "districtId": "5348634442858504",
+          "regionId": "38",
+          "rubrics": {
+            "pharmacy": {
+              "id": "207",
+              "name": "аптеки"
+            },
+            "clinic": {
+              "id": "225,224,226,112853",
+              "name": "поликлиники"
+            }
+          }
+        },
+        {
+          "name": "Центральный",
+          "districtId": "5348634442858497",
+          "regionId": "38",
+          "rubrics": {
+            "pharmacy": {
+              "id": "207",
+              "name": "аптеки"
+            },
+            "clinic": {
+              "id": "225,224,226,112853",
+              "name": "поликлиники"
+            }
+          }
+        }
+      ],
+      "errors": [
+        {
+          "district": "Приморский",
+          "message": "2GIS: неоднозначный район «Приморский»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5348634442858506",
+              "name": "Приморский",
+              "type": "adm_div",
+              "regionId": "38",
+              "point": {
+                "lat": 60.017974,
+                "lon": 30.236583
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                }
+              ]
+            },
+            {
+              "id": "5348711765354466",
+              "name": "Жилой комплекс Life-Приморский",
+              "type": "adm_div",
+              "regionId": "38",
+              "point": {
+                "lat": 59.982865,
+                "lon": 30.237783
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Калининский",
+          "message": "2GIS: неоднозначный район «Калининский»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5348634442858501",
+              "name": "Калининский",
+              "type": "adm_div",
+              "regionId": "38",
+              "point": {
+                "lat": 59.997638,
+                "lon": 30.399454
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                }
+              ]
+            },
+            {
+              "id": "5348660212731197",
+              "name": "Санкт-Петербург, отель",
+              "type": "building",
+              "regionId": "38",
+              "point": {
+                "lat": 59.956863,
+                "lon": 30.341734
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                },
+                {
+                  "id": "5348634442858520",
+                  "name": "Выборгский район",
+                  "type": "district",
+                  "regionId": null
+                },
+                {
+                  "id": "5348685982466084",
+                  "name": "Сампсониевское",
+                  "type": "living_area",
+                  "regionId": null
+                }
+              ]
+            },
+            {
+              "id": "70030076129846782",
+              "name": "Отель Санкт-Петербург",
+              "type": "attraction",
+              "regionId": "38",
+              "point": {
+                "lat": 59.956807,
+                "lon": 30.341714
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                },
+                {
+                  "id": "5348634442858520",
+                  "name": "Выборгский район",
+                  "type": "district",
+                  "regionId": null
+                },
+                {
+                  "id": "5348685982466084",
+                  "name": "Сампсониевское",
+                  "type": "living_area",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Кировский",
+          "message": "2GIS: неоднозначный район «Кировский»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5348634442858524",
+              "name": "Кировский",
+              "type": "adm_div",
+              "regionId": "38",
+              "point": {
+                "lat": 59.881894,
+                "lon": 30.254957
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Красносельский",
+          "message": "2GIS: неоднозначный район «Красносельский»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5348634442858523",
+              "name": "Красносельский",
+              "type": "adm_div",
+              "regionId": "38",
+              "point": {
+                "lat": 59.835624,
+                "lon": 30.144169
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Курортный",
+          "message": "2GIS: неоднозначный район «Курортный»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5348634442858518",
+              "name": "Курортный",
+              "type": "adm_div",
+              "regionId": "38",
+              "point": {
+                "lat": 60.063156,
+                "lon": 30.033068
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Московский",
+          "message": "2GIS: неоднозначный район «Московский»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5348634442858522",
+              "name": "Московский",
+              "type": "adm_div",
+              "regionId": "38",
+              "point": {
+                "lat": 59.833811,
+                "lon": 30.330511
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                }
+              ]
+            },
+            {
+              "id": "70030076156613589",
+              "name": "Жилой комплекс ЦДС Московский",
+              "type": "adm_div",
+              "regionId": "38",
+              "point": {
+                "lat": 59.814078,
+                "lon": 30.343706
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Невский",
+          "message": "2GIS: неоднозначный район «Невский»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5348634442858503",
+              "name": "Невский",
+              "type": "adm_div",
+              "regionId": "38",
+              "point": {
+                "lat": 59.892839,
+                "lon": 30.445568
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                }
+              ]
+            },
+            {
+              "id": "5348660212718927",
+              "name": "Автовокзал Санкт-Петербург",
+              "type": "building",
+              "regionId": "38",
+              "point": {
+                "lat": 59.913485,
+                "lon": 30.357653
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                },
+                {
+                  "id": "5348634442858504",
+                  "name": "Фрунзенский район",
+                  "type": "district",
+                  "regionId": null
+                },
+                {
+                  "id": "5348685982466141",
+                  "name": "Волковское",
+                  "type": "living_area",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Петродворцовый",
+          "message": "2GIS: неоднозначный район «Петродворцовый»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5348634442858510",
+              "name": "Петродворцовый",
+              "type": "adm_div",
+              "regionId": "38",
+              "point": {
+                "lat": 59.864985,
+                "lon": 29.944094
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Колпинский",
+          "message": "2GIS: неоднозначный район «Колпинский»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5348634442858514",
+              "name": "Колпинский",
+              "type": "adm_div",
+              "regionId": "38",
+              "point": {
+                "lat": 59.774441,
+                "lon": 30.58505
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Кронштадтский",
+          "message": "2GIS: неоднозначный район «Кронштадтский»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5348634442858513",
+              "name": "Кронштадтский",
+              "type": "adm_div",
+              "regionId": "38",
+              "point": {
+                "lat": 59.989155,
+                "lon": 29.774313
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "slug": "lo",
+      "name": "Ленинградская область",
+      "districts": [],
+      "errors": [
+        {
+          "district": "Выборгский район",
+          "message": "2GIS: неоднозначный район «Выборгский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5349038169784333",
+              "name": "Выборгский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 60.507765,
+                "lon": 28.765655
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Всеволожский район",
+          "message": "2GIS: неоднозначный район «Всеволожский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "1267651007479953",
+              "name": "Всеволожский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 60.225547,
+                "lon": 30.839692
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            },
+            {
+              "id": "70030077175193221",
+              "name": "микрорайон Массив Новоселье, микрорайон,  ,  , Всеволожский муниципальный район, Ленинградская область, , Россия,",
+              "type": "street",
+              "regionId": "38",
+              "point": {
+                "lat": 59.974136,
+                "lon": 30.673905
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "1267651007479953",
+                  "name": "Всеволожский муниципальный район",
+                  "type": "district_area",
+                  "regionId": null
+                },
+                {
+                  "id": "70030076448469965",
+                  "name": "Массив Новоселье м-н",
+                  "type": "living_area",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Кировский район",
+          "message": "2GIS: неоднозначный район «Кировский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5349038169784340",
+              "name": "Кировский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 59.823995,
+                "lon": 31.382077
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            },
+            {
+              "id": "5348634442858524",
+              "name": "Кировский",
+              "type": "adm_div",
+              "regionId": "38",
+              "point": {
+                "lat": 59.881894,
+                "lon": 30.254957
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                }
+              ]
+            },
+            {
+              "id": "5348660212715045",
+              "name": "Дворец искусств Ленинградской области",
+              "type": "building",
+              "regionId": "38",
+              "point": {
+                "lat": 59.900487,
+                "lon": 30.275702
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "5349042514588559",
+                  "name": "Санкт-Петербург",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5348647327760881",
+                  "name": "Санкт-Петербург",
+                  "type": "city",
+                  "regionId": null
+                },
+                {
+                  "id": "5348634442858524",
+                  "name": "Кировский район",
+                  "type": "district",
+                  "regionId": null
+                },
+                {
+                  "id": "5348685982466116",
+                  "name": "Нарвский",
+                  "type": "living_area",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Тосненский район",
+          "message": "2GIS: неоднозначный район «Тосненский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5349038169784323",
+              "name": "Тосненский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 59.332053,
+                "lon": 31.089808
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Ломоносовский район",
+          "message": "2GIS: неоднозначный район «Ломоносовский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5349038169784336",
+              "name": "Ломоносовский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 59.806428,
+                "lon": 29.500896
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Гатчинский район",
+          "message": "2GIS: неоднозначный район «Гатчинский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "1267651007479951",
+              "name": "Гатчинский муниципальный округ",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 59.498794,
+                "lon": 30.101138
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Волосовский район",
+          "message": "2GIS: неоднозначный район «Волосовский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5349038169784322",
+              "name": "Волосовский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 59.358958,
+                "lon": 29.340812
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Сланцевский район",
+          "message": "2GIS: неоднозначный район «Сланцевский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5349038169784327",
+              "name": "Сланцевский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 59.148868,
+                "lon": 28.188342
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Кингисеппский район",
+          "message": "2GIS: неоднозначный район «Кингисеппский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5349038169784337",
+              "name": "Кингисеппский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 59.887992,
+                "lon": 27.842147
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Лужский район",
+          "message": "2GIS: неоднозначный район «Лужский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "1267651007479954",
+              "name": "Лужский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 58.82049,
+                "lon": 29.656366
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            },
+            {
+              "id": "70030077111424468",
+              "name": "Лужский район",
+              "type": "attraction",
+              "regionId": "213",
+              "point": {
+                "lat": 59.26793,
+                "lon": 29.934982
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "1267651007479954",
+                  "name": "Лужский муниципальный район",
+                  "type": "district_area",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Приозерский район",
+          "message": "2GIS: неоднозначный район «Приозерский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5349038169784329",
+              "name": "Приозерский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 60.809222,
+                "lon": 30.292074
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Волховский район",
+          "message": "2GIS: неоднозначный район «Волховский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5349038169784324",
+              "name": "Волховский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 60.211691,
+                "lon": 32.48771
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Киришский район",
+          "message": "2GIS: неоднозначный район «Киришский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5349038169784339",
+              "name": "Киришский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 59.459769,
+                "lon": 32.503949
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Бокситогорский район",
+          "message": "2GIS: неоднозначный район «Бокситогорский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5349038169784341",
+              "name": "Бокситогорский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 59.443525,
+                "lon": 34.410494
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            },
+            {
+              "id": "70030077179839037",
+              "name": "Ленинградская область",
+              "type": "attraction",
+              "regionId": "213",
+              "point": {
+                "lat": 59.256284,
+                "lon": 35.021205
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5349038169784341",
+                  "name": "Бокситогорский муниципальный район",
+                  "type": "district_area",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Тихвинский район",
+          "message": "2GIS: неоднозначный район «Тихвинский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5349038169784325",
+              "name": "Тихвинский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 59.96218,
+                "lon": 34.308178
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "district": "Подпорожский район",
+          "message": "2GIS: неоднозначный район «Подпорожский район»: подходящий district_id не найден",
+          "responseItems": [
+            {
+              "id": "5349038169784332",
+              "name": "Подпорожский муниципальный район",
+              "type": "adm_div",
+              "regionId": "0",
+              "point": {
+                "lat": 60.87925,
+                "lon": 34.620114
+              },
+              "admDiv": [
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                }
+              ]
+            },
+            {
+              "id": "70030077152736902",
+              "name": "Подпорожский район",
+              "type": "attraction",
+              "regionId": "213",
+              "point": {
+                "lat": 60.908797,
+                "lon": 34.173822
+              },
+              "admDiv": [
+                {
+                  "id": "1",
+                  "name": "Россия",
+                  "type": "country",
+                  "regionId": null
+                },
+                {
+                  "id": "1267655302447160",
+                  "name": "Ленинградская область",
+                  "type": "region",
+                  "regionId": null
+                },
+                {
+                  "id": "5349038169784332",
+                  "name": "Подпорожский муниципальный район",
+                  "type": "district_area",
+                  "regionId": null
+                },
+                {
+                  "id": "70030076128826385",
+                  "name": "Подпорожье",
+                  "type": "city",
+                  "regionId": null
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "region": "spb",
+      "district": "Приморский",
+      "message": "2GIS: неоднозначный район «Приморский»: подходящий district_id не найден"
+    },
+    {
+      "region": "spb",
+      "district": "Калининский",
+      "message": "2GIS: неоднозначный район «Калининский»: подходящий district_id не найден"
+    },
+    {
+      "region": "spb",
+      "district": "Кировский",
+      "message": "2GIS: неоднозначный район «Кировский»: подходящий district_id не найден"
+    },
+    {
+      "region": "spb",
+      "district": "Красносельский",
+      "message": "2GIS: неоднозначный район «Красносельский»: подходящий district_id не найден"
+    },
+    {
+      "region": "spb",
+      "district": "Курортный",
+      "message": "2GIS: неоднозначный район «Курортный»: подходящий district_id не найден"
+    },
+    {
+      "region": "spb",
+      "district": "Московский",
+      "message": "2GIS: неоднозначный район «Московский»: подходящий district_id не найден"
+    },
+    {
+      "region": "spb",
+      "district": "Невский",
+      "message": "2GIS: неоднозначный район «Невский»: подходящий district_id не найден"
+    },
+    {
+      "region": "spb",
+      "district": "Петродворцовый",
+      "message": "2GIS: неоднозначный район «Петродворцовый»: подходящий district_id не найден"
+    },
+    {
+      "region": "spb",
+      "district": "Колпинский",
+      "message": "2GIS: неоднозначный район «Колпинский»: подходящий district_id не найден"
+    },
+    {
+      "region": "spb",
+      "district": "Кронштадтский",
+      "message": "2GIS: неоднозначный район «Кронштадтский»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Выборгский район",
+      "message": "2GIS: неоднозначный район «Выборгский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Всеволожский район",
+      "message": "2GIS: неоднозначный район «Всеволожский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Кировский район",
+      "message": "2GIS: неоднозначный район «Кировский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Тосненский район",
+      "message": "2GIS: неоднозначный район «Тосненский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Ломоносовский район",
+      "message": "2GIS: неоднозначный район «Ломоносовский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Гатчинский район",
+      "message": "2GIS: неоднозначный район «Гатчинский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Волосовский район",
+      "message": "2GIS: неоднозначный район «Волосовский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Сланцевский район",
+      "message": "2GIS: неоднозначный район «Сланцевский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Кингисеппский район",
+      "message": "2GIS: неоднозначный район «Кингисеппский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Лужский район",
+      "message": "2GIS: неоднозначный район «Лужский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Приозерский район",
+      "message": "2GIS: неоднозначный район «Приозерский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Волховский район",
+      "message": "2GIS: неоднозначный район «Волховский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Киришский район",
+      "message": "2GIS: неоднозначный район «Киришский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Бокситогорский район",
+      "message": "2GIS: неоднозначный район «Бокситогорский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Тихвинский район",
+      "message": "2GIS: неоднозначный район «Тихвинский район»: подходящий district_id не найден"
+    },
+    {
+      "region": "lo",
+      "district": "Подпорожский район",
+      "message": "2GIS: неоднозначный район «Подпорожский район»: подходящий district_id не найден"
+    }
+  ],
+  "stats": {
+    "cacheHits": 63,
+    "apiRequests": 0,
+    "maxRequests": 50
+  }
+}
