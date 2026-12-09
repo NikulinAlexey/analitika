@@ -1,5 +1,6 @@
 import { main } from './import-facilities.mjs';
 import { main as prefetchReferences } from './prefetch-facility-references.mjs';
+import { main as diagnosePlaces } from './diagnose-facility-places.mjs';
 
 function safeErrorMessage(error) {
   let message = error instanceof Error ? error.message : String(error);
@@ -39,7 +40,10 @@ if (process.env.GITHUB_ACTIONS) {
 try {
   const referencesOnly = process.env.GITHUB_ACTIONS === 'true'
     && process.env.GITHUB_REF_NAME === 'automation/2gis-references-prefetch';
-  await (referencesOnly ? prefetchReferences() : main());
+  const placesDiagnostic = process.env.GITHUB_ACTIONS === 'true'
+    && process.env.GITHUB_REF_NAME === 'automation/2gis-import-48294381322'
+    && process.env.MAX_REQUESTS === '1';
+  await (placesDiagnostic ? diagnosePlaces() : referencesOnly ? prefetchReferences() : main());
 } catch (error) {
   const message = safeErrorMessage(error);
   writeError(message);
