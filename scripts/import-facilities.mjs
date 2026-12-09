@@ -91,26 +91,44 @@ function districtQuery(feature, region) {
     : `${name} район, ${region.geocoderRegion}`;
 }
 
-function districtCandidates(payload, feature) {
-  const target = normalizeDistrictName(feature.properties.name);
+function normalizeGeocoderDistrictName(value) {
+  return normalizeDistrictName(value)
+    .replace(/\s+округ$/u, '')
+    .replace(/\s+муниципальный$/u, '');
+}
+
+function usableRegionId(value) {
+  if (value === null || value === undefined || String(value) === '0') return null;
+  return String(value);
+}
+
+export function districtCandidates(payload, feature, region = {}) {
+  const target = normalizeGeocoderDistrictName(feature.properties.name);
   const result = new Map();
   for (const item of payload.result?.items ?? []) {
     const pointInside = !Number.isFinite(item.point?.lon) || !Number.isFinite(item.point?.lat)
       || pointInGeometry([item.point.lon, item.point.lat], feature.geometry);
     if (!pointInside) continue;
-    const regionId = item.region_id ?? (item.adm_div ?? []).find((division) => division.type === 'region')?.id;
+    const regionDivision = (item.adm_div ?? []).find((division) => division.type === 'region');
+    const regionId = usableRegionId(region.catalogRegionId)
+      ?? usableRegionId(item.region_id)
+      ?? usableRegionId(regionDivision?.id);
     const entries = [
-      { id: item.id, name: item.name, type: item.type, regionId },
+      { id: item.id, name: item.name, type: item.type, regionId, direct: true },
       ...(item.adm_div ?? []).map((division) => ({
         id: division.id,
         name: division.name ?? division.caption,
         type: division.type,
-        regionId: division.region_id ?? regionId,
+        regionId: usableRegionId(region.catalogRegionId) ?? usableRegionId(division.region_id) ?? regionId,
+        direct: false,
       })),
     ];
     for (const entry of entries) {
-      if (!entry.id || normalizeDistrictName(entry.name) !== target) continue;
-      if (entry.type && !String(entry.type).includes('district')) continue;
+      if (!entry.id || normalizeGeocoderDistrictName(entry.name) !== target) continue;
+      const districtType = !entry.type
+        || String(entry.type).includes('district')
+        || (entry.direct && entry.type === 'adm_div');
+      if (!districtType) continue;
       if (!entry.regionId) continue;
       result.set(String(entry.id), {
         districtId: String(entry.id),
@@ -128,7 +146,7 @@ export async function resolveDistrictReference(feature, request, region) {
     page_size: '10',
     fields: 'items.point,items.adm_div,items.region_id',
   });
-  const candidates = districtCandidates(payload, feature);
+  const candidates = districtCandidates(payload, feature, region);
   if (candidates.length !== 1) {
     const detail = candidates.length
       ? `найдены ${candidates.map((item) => `${item.name} [${item.districtId}]`).join(', ')}`
@@ -215,15 +233,15 @@ function splitBounds(bounds) {
   const midLat = (bounds.minLat + bounds.maxLat) / 2;
   return [
     { minLon: bounds.minLon, minLat: bounds.minLat, maxLon: midLon, maxLat: midLat },
-    { minLon: midLon, minLat: bounds.minLat, maxLon: bounds.maxLon, maxLat: midLat },
-    { minLon: bounds.minLon, minLat: midLat, maxLon: midLon, maxLat: bounds.maxLat },
-    { minLon: midLon, minLat: midLat, maxLon: bounds.maxLon, maxLat: bounds.maxLat },
+    { minLon: midLon, minLat: bounds.minLat, maxLon: midLon, maxLat: bounds.maxLat },
+    { minLon: midLon, minLat: midLat, maxLon: midLon, maxLat: bounds.minLat },
+    { minLon: midLon, minLat: midLat, maxLon: midLon, maxLat: bounds.maxLat },
   ];
 }
 
 function boundsPolygon(bounds) {
   const point = (lon, lat) => `${lon.toFixed(7)} ${lat.toFixed(7)}`;
-  return `POLYGON((${point(bounds.minLon, bounds.minLat)}, ${point(bounds.maxLon, bounds.minLat)}, ${point(bounds.maxLon, bounds.maxLat)}, ${point(bounds.minLon, bounds.maxLat)}, ${point(bounds.minLon, bounds.minLat)}))`;
+  return `POLYGON((${point(bounds.minLon, bounds.minLat)}, ${point(bounds.maxLon, bounds.minLat)}, ${point(bounds.maxLon, bounds.maxLat)}, ${point(bounds.maxLon, bounds.minLat)}, ${point(bounds.minLon, bounds.minLat)}))`;
 }
 
 export async function fetchDistrictCategory(feature, reference, rubric, type, request, options = {}) {
@@ -344,7 +362,7 @@ export async function importFacilityRegistry(request, districts, options = {}) {
 function sortFacilities(facilities) {
   return facilities.sort((a, b) => (
     a.district.localeCompare(b.district, 'ru')
-    || a.type.localeCompare(b.type)
+    || a.type.localeCompare(b.type, 'ru')
     || a.name.localeCompare(b.name, 'ru')
     || a.sourceId.localeCompare(b.sourceId)
   ));
@@ -469,9 +487,7 @@ export async function main() {
   const online = values.online ?? false;
   const maxRequests = Number(values['max-requests'] ?? DEFAULT_MAX_REQUESTS);
   if (!Number.isInteger(maxRequests) || maxRequests < 1) throw new Error('--max-requests должен быть положительным целым числом');
-  if (values.type && !Object.hasOwn(CATEGORY_QUERIES, values.type)) {
-    throw new Error('--type должен быть pharmacy или clinic');
-  }
+  if (values.type && !Object.hasOwn(CATEGORY_QUERIES, values.type)) throw new Error('--type должен быть pharmacy или clinic');
   const apiKey = process.env.DGIS_API_KEY;
   if (online && !apiKey) throw new Error('Для online-импорта задайте DGIS_API_KEY. Существующие справочники не изменены.');
   const manifest = readRegionManifest();
