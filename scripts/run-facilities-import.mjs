@@ -1,4 +1,5 @@
 import { main } from './import-facilities.mjs';
+import { main as prefetchReferences } from './prefetch-facility-references.mjs';
 
 function safeErrorMessage(error) {
   let message = error instanceof Error ? error.message : String(error);
@@ -10,7 +11,9 @@ function safeErrorMessage(error) {
 }
 
 try {
-  await main();
+  const referencesOnly = process.env.GITHUB_ACTIONS === 'true'
+    && process.env.GITHUB_REF_NAME === 'automation/2gis-references-prefetch';
+  await (referencesOnly ? prefetchReferences() : main());
 } catch (error) {
   const message = safeErrorMessage(error);
   if (process.env.GITHUB_ACTIONS) {
