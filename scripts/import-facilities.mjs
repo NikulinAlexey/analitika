@@ -234,8 +234,8 @@ function splitBounds(bounds) {
   const midLat = (bounds.minLat + bounds.maxLat) / 2;
   return [
     { minLon: bounds.minLon, minLat: bounds.minLat, maxLon: midLon, maxLat: midLat },
-    { minLon: midLon, minLat: bounds.minLat, maxLon: midLon, maxLat: midLat },
     { minLon: midLon, minLat: bounds.minLat, maxLon: bounds.maxLon, maxLat: midLat },
+    { minLon: bounds.minLon, minLat: midLat, maxLon: midLon, maxLat: bounds.maxLat },
     { minLon: midLon, minLat: midLat, maxLon: bounds.maxLon, maxLat: bounds.maxLat },
   ];
 }
