@@ -8,6 +8,7 @@
       "enabled": true,
       "salesSubjects": ["Санкт-Петербург"],
       "geocoderRegion": "Санкт-Петербург",
+      "catalogRegionId": "38",
       "center": [30.315, 59.94],
       "zoom": 9.5,
       "districts": [
@@ -43,6 +44,7 @@
       "enabled": true,
       "salesSubjects": ["Ленинградская область"],
       "geocoderRegion": "Ленинградская область",
+      "catalogRegionId": "213",
       "center": [30.65, 59.75],
       "zoom": 7.5,
       "districts": [
