@@ -41,6 +41,36 @@ function referencesOnly(request) {
   return guarded;
 }
 
+async function cachedDistrictResponseItems(feature, region, request) {
+  const { name } = feature.properties;
+  const q = name.endsWith(' район')
+    ? `${name}, ${region.geocoderRegion}`
+    : `${name} район, ${region.geocoderRegion}`;
+  try {
+    // Тот же запрос, который только что завершился ошибкой разбора: ответ уже находится в кэше.
+    const payload = await request('/3.0/items/geocode', {
+      q,
+      page_size: '10',
+      fields: 'items.point,items.adm_div,items.region_id',
+    });
+    return (payload.result?.items ?? []).map((item) => ({
+      id: item.id ?? null,
+      name: item.name ?? null,
+      type: item.type ?? null,
+      regionId: item.region_id ?? null,
+      point: item.point ?? null,
+      admDiv: (item.adm_div ?? []).map((division) => ({
+        id: division.id ?? null,
+        name: division.name ?? division.caption ?? null,
+        type: division.type ?? null,
+        regionId: division.region_id ?? null,
+      })),
+    }));
+  } catch {
+    return null;
+  }
+}
+
 export function writeDeferredFacilityMatchReport(report, options = {}) {
   const jsonPath = options.jsonPath ?? MATCH_REPORT_JSON;
   const markdownPath = options.markdownPath ?? MATCH_REPORT_MD;
@@ -124,7 +154,10 @@ export async function prefetchFacilityReferences(request, regions, options = {})
           log(`${region.slug}/${districtName}: districtId=${reference.districtId}, рубрики получены`);
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
-          regionResult.errors.push({ district: districtName, message });
+          const responseItems = message.includes('неоднозначный район')
+            ? await cachedDistrictResponseItems(feature, region, requestReferences)
+            : null;
+          regionResult.errors.push({ district: districtName, message, responseItems });
           report.errors.push({ region: region.slug, district: districtName, message });
           log(`${region.slug}/${districtName}: ОШИБКА: ${message}`);
           if (message.includes('достигнут бюджет')) throw error;
