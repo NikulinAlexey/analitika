@@ -210,7 +210,7 @@ test('частичное обновление сохраняет объекты 
   assert.deepEqual(new Set(centralOnly.map((facility) => facility.id)), new Set(['ph-new', 'cl-old', 'ph-other']));
 });
 
-test('только переполненная область разбивается на четыре запроса', async () => {
+test('переполненная область разбивается на четыре невырожденных квадранта', async () => {
   let calls = 0;
   const polygonParameters = [];
   const request = async (_endpoint, parameters) => {
@@ -231,6 +231,12 @@ test('только переполненная область разбивает�
   );
   assert.equal(calls, 5);
   assert.equal(polygonParameters.length, 4);
+  assert.deepEqual(polygonParameters.map((parameters) => parameters.polygon), [
+    'POLYGON((30.0000000 59.0000000, 30.5000000 59.0000000, 30.5000000 59.5000000, 30.0000000 59.5000000, 30.0000000 59.0000000))',
+    'POLYGON((30.5000000 59.0000000, 31.0000000 59.0000000, 31.0000000 59.5000000, 30.5000000 59.5000000, 30.5000000 59.0000000))',
+    'POLYGON((30.0000000 59.5000000, 30.5000000 59.5000000, 30.5000000 60.0000000, 30.0000000 60.0000000, 30.0000000 59.5000000))',
+    'POLYGON((30.5000000 59.5000000, 31.0000000 59.5000000, 31.0000000 60.0000000, 30.5000000 60.0000000, 30.5000000 59.5000000))',
+  ]);
   assert.ok(polygonParameters.every((parameters) => (
     parameters.region_id === '38' && !Object.hasOwn(parameters, 'district_id')
   )));
