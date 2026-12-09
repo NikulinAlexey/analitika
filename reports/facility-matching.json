@@ -1,11 +1,19 @@
 {
   "version": 1,
   "status": "deferred",
-  "generatedAt": "2026-12-09T11:44:21.889Z",
-  "reason": "Сопоставление Excel и 2GIS будет выполнено после импорта объектов через Places API.",
-  "references": {
-    "status": "ready",
-    "districts": 34,
-    "errors": 0
+  "generatedAt": "2026-12-09T12:33:35.383Z",
+  "reason": "Выполнена только диагностика Places API без region_id; объекты и связи продаж не изменялись.",
+  "diagnostic": {
+    "status": "passed",
+    "endpoint": "/3.0/items",
+    "parameters": {
+      "rubric_id": "207",
+      "district_id": "5348634442858519",
+      "type": "branch",
+      "page": "1",
+      "page_size": "1",
+      "fields": "items.point,items.full_address_name,items.address_name,items.address,items.building_name,items.adm_div,items.rubrics,items.name_ex"
+    },
+    "total": 116
   }
 }
