@@ -107,7 +107,7 @@ export async function prefetchFacilityReferences(request, regions, options = {})
   return report;
 }
 
-async function main() {
+export async function main() {
   const apiKey = process.env.DGIS_API_KEY;
   if (!apiKey) throw new Error('Для справочного импорта задайте DGIS_API_KEY');
   const maxRequests = Number(process.env.MAX_REQUESTS ?? 50);
@@ -121,7 +121,10 @@ async function main() {
   const districts = report.regions.reduce((sum, region) => sum + region.districts.length, 0);
   console.log(`Районов с идентификаторами: ${districts}; ошибок: ${report.errors.length}.`);
   console.log(`2GIS: кэш ${report.stats.cacheHits}; API-запросов ${report.stats.apiRequests}/${report.stats.maxRequests}.`);
-  if (report.status !== 'ready') throw new Error('Справочный импорт завершён с ошибками; отчёт и кэш сохранены');
+  if (report.status !== 'ready') {
+    console.error('Справочный импорт завершён с ошибками; отчёт и кэш будут сохранены для продолжения');
+  }
+  return report;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
