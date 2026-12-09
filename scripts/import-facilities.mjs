@@ -294,7 +294,7 @@ export async function fetchDistrictCategory(feature, reference, rubric, type, re
     const payload = await request('/3.0/items', parameters);
     const items = payload.result?.items ?? [];
     total = Number(payload.result?.total ?? items.length);
-    if (page === 1 && total > MAX_RESULTS) return splitArea();
+    if (total > MAX_RESULTS) return splitArea();
     if (!items.length && fetched < total) {
       throw new Error(`2GIS: пустая страница ${page} при total=${total}, ${feature.properties.name}, ${rubric.name}`);
     }
@@ -319,7 +319,7 @@ export async function fetchDistrictCategory(feature, reference, rubric, type, re
     }
     if (items.length < PAGE_SIZE) break;
     page++;
-    if (page > MAX_PAGE) throw new Error(`2GIS: превышен лимит страниц для ${feature.properties.name}, ${rubric.name}`);
+    if (page > MAX_PAGE) throw new Error(`2GIS: превышен лимит страниц для ${feature.properties.name}, ${rubric.name}: страница ${page}, total=${total}, получено ${fetched}`);
   }
   return { facilities: [...facilities.values()], outside, total };
 }
