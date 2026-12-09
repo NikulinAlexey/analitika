@@ -233,15 +233,15 @@ function splitBounds(bounds) {
   const midLat = (bounds.minLat + bounds.maxLat) / 2;
   return [
     { minLon: bounds.minLon, minLat: bounds.minLat, maxLon: midLon, maxLat: midLat },
-    { minLon: midLon, minLat: bounds.minLat, maxLon: midLon, maxLat: bounds.maxLat },
-    { minLon: midLon, minLat: midLat, maxLon: midLon, maxLat: bounds.minLat },
-    { minLon: midLon, minLat: midLat, maxLon: midLon, maxLat: bounds.maxLat },
+    { minLon: midLon, minLat: bounds.minLat, maxLon: midLon, maxLat: midLat },
+    { minLon: midLon, minLat: bounds.minLat, maxLon: bounds.maxLon, maxLat: midLat },
+    { minLon: midLon, minLat: midLat, maxLon: bounds.maxLon, maxLat: bounds.maxLat },
   ];
 }
 
 function boundsPolygon(bounds) {
   const point = (lon, lat) => `${lon.toFixed(7)} ${lat.toFixed(7)}`;
-  return `POLYGON((${point(bounds.minLon, bounds.minLat)}, ${point(bounds.maxLon, bounds.minLat)}, ${point(bounds.maxLon, bounds.maxLat)}, ${point(bounds.maxLon, bounds.minLat)}, ${point(bounds.minLon, bounds.minLat)}))`;
+  return `POLYGON((${point(bounds.minLon, bounds.minLat)}, ${point(bounds.maxLon, bounds.minLat)}, ${point(bounds.maxLon, bounds.maxLat)}, ${point(bounds.minLon, bounds.maxLat)}, ${point(bounds.minLon, bounds.minLat)}))`;
 }
 
 export async function fetchDistrictCategory(feature, reference, rubric, type, request, options = {}) {
@@ -279,14 +279,17 @@ export async function fetchDistrictCategory(feature, reference, rubric, type, re
   while (fetched < total) {
     const parameters = {
       rubric_id: rubric.id,
-      region_id: reference.regionId,
       type: 'branch',
       page: String(page),
       page_size: String(PAGE_SIZE),
       fields: FIELDS,
     };
-    if (options.bounds) parameters.polygon = boundsPolygon(bounds);
-    else parameters.district_id = reference.districtId;
+    if (options.bounds) {
+      parameters.region_id = reference.regionId;
+      parameters.polygon = boundsPolygon(bounds);
+    } else {
+      parameters.district_id = reference.districtId;
+    }
     const payload = await request('/3.0/items', parameters);
     const items = payload.result?.items ?? [];
     total = Number(payload.result?.total ?? items.length);
@@ -364,7 +367,7 @@ function sortFacilities(facilities) {
     a.district.localeCompare(b.district, 'ru')
     || a.type.localeCompare(b.type, 'ru')
     || a.name.localeCompare(b.name, 'ru')
-    || a.sourceId.localeCompare(b.sourceId)
+    || a.sourceId.localeCompare(b.sourceId, 'ru')
   ));
 }
 
