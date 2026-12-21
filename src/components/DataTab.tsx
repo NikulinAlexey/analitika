@@ -1,10 +1,10 @@
-import { useMemo, useState } from 'react';
+import { lazy, Suspense, useMemo, useState } from 'react';
 import type { SaleRecord } from '../types/sales';
-import { groupSum } from '../data/sales';
+import { groupSum, networkLabel } from '../data/sales';
+import { listPeriods } from '../data/periods';
 
+const MonthComparison = lazy(() => import('./MonthComparison'));
 const fmtInt = new Intl.NumberFormat('ru-RU');
-
-const networkLabel = (r: SaleRecord) => r.n === 'Others' ? r.pt : r.n;
 
 function Bars({ title, items, color }: { title: string; items: { label: string; value: number }[]; color: string }) {
   const max = Math.max(...items.map((i) => i.value), 1);
@@ -89,18 +89,22 @@ export default function DataTab({ records, month, regionName }: Props) {
   const networks = useMemo(() => [...new Set(records.map(networkLabel))].sort((a, b) => a.localeCompare(b, 'ru')), [records]);
   const products = useMemo(() => [...new Set(records.map((r) => r.p))].sort(), [records]);
 
-  const filtered = useMemo(
+  const periods = useMemo(() => listPeriods(records), [records]);
+  const filteredByDimensions = useMemo(
     () =>
       records.filter(
         (r) =>
-          (month === 'all' || r.m === month) &&
           (fAgent === 'all' || r.a === fAgent) &&
           (fSub === 'all' || r.sub === fSub) &&
           (fCh === 'all' || r.ch === fCh) &&
           (fNet === 'all' || networkLabel(r) === fNet) &&
           (fProd === 'all' || r.p === fProd),
       ),
-    [records, month, fAgent, fSub, fCh, fNet, fProd],
+    [records, fAgent, fSub, fCh, fNet, fProd],
+  );
+  const filtered = useMemo(
+    () => filteredByDimensions.filter((record) => month === 'all' || record.m === month),
+    [filteredByDimensions, month],
   );
 
   const totals = useMemo(
@@ -146,6 +150,10 @@ export default function DataTab({ records, month, regionName }: Props) {
         <div className="kpi"><span className="kpi__value">{totals.pt.size}</span><span className="kpi__label">участников</span></div>
         <div className="kpi"><span className="kpi__value">{filtered.length}</span><span className="kpi__label">строк продаж</span></div>
       </div>
+
+      <Suspense fallback={<div className="month-comparison month-comparison__empty">Загрузка сравнения…</div>}>
+        <MonthComparison records={filteredByDimensions} periods={periods} />
+      </Suspense>
 
       <div className="charts-grid">
         <Bars title="Продажи по продуктам, ₽" items={byProduct} color="#a9b068" />

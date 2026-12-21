@@ -280,6 +280,47 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
 .kpi__value { font-size: 21px; font-weight: 750; font-variant-numeric: tabular-nums; }
 .kpi__label { font-size: 12.5px; color: $ink-soft; margin-top: 2px; }
 
+.month-comparison {
+  margin-top: 16px; padding: 16px; background: #fff; border: 1px solid $line; border-radius: $radius;
+  h3 { margin: 0; font-size: 16px; font-weight: 700; }
+}
+.month-comparison > h3 { margin: 0; }
+.month-comparison__toggle {
+  width: 100%; min-height: 32px; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 0; border: 0; border-radius: 5px; background: transparent; color: $ink;
+  font: inherit; font-weight: 700; text-align: left; cursor: pointer;
+  &:focus-visible { outline: 2px solid $teal; outline-offset: 4px; }
+}
+.month-comparison__chevron { flex: none; color: $ink-soft; transform: rotate(180deg); transition: transform 0.18s ease; }
+.month-comparison__chevron.is-collapsed { transform: none; }
+.month-comparison__content { margin-top: 6px; }
+.month-comparison__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.month-comparison__head p { margin: 3px 0 0; color: $ink-soft; font-size: 12.5px; }
+.month-comparison__metric { display: flex; flex: none; gap: 3px; padding: 3px; background: $paper; border-radius: 9px; }
+.month-comparison__metric button {
+  min-height: 34px; padding: 0 12px; border: 0; border-radius: 7px; background: transparent;
+  color: $ink-soft; font-size: 12.5px; font-weight: 650; cursor: pointer;
+  &:hover { color: $ink; background: rgba(255,255,255,0.65); }
+  &:focus-visible { outline: 2px solid $teal; outline-offset: 2px; }
+  &.is-active { background: $teal; color: #fff; }
+}
+.month-comparison__controls { display: flex; gap: 12px; margin-top: 16px; }
+.month-comparison__controls .field { flex: 0 1 230px; }
+.month-comparison__controls .field__select { width: 100%; }
+.month-comparison__summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 16px; }
+.month-comparison__summary > div { display: flex; flex-direction: column; padding: 12px 14px; background: $paper; border-radius: 9px; }
+.month-comparison__summary span { color: $ink-soft; font-size: 12px; }
+.month-comparison__summary strong { margin-top: 2px; font-size: 20px; font-variant-numeric: tabular-nums; }
+.month-comparison__summary small { margin-left: 8px; font-size: 13px; font-weight: 650; }
+.month-comparison__summary .is-positive { color: #2e7d5b; }
+.month-comparison__summary .is-negative { color: #b4533c; }
+.month-comparison__body { margin-top: 16px; }
+.month-comparison__body h4 { margin: 0 0 8px; color: $ink-soft; font-size: 14px; font-weight: 650; }
+.month-comparison__chart { width: 100%; min-width: 0; }
+.month-comparison__bar-label { fill: $ink-soft; font-size: 11px; font-variant-numeric: tabular-nums; }
+.month-comparison__empty { margin: 16px 0 0; color: $ink-soft; font-size: 13px; }
+.month-comparison__note { margin: 4px 0 0; color: $ink-soft; font-size: 11.5px; text-align: right; }
+
 .charts-grid {
   display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px;
   margin-top: 16px;
@@ -309,11 +350,21 @@ tbody tr.is-selected { background: rgba(204,142,42,0.16); }
 }
 
 @media (max-width: 639px) {
+  .month-comparison { padding: 14px 12px; }
+  .month-comparison__head { flex-direction: column; }
+  .month-comparison__metric { width: 100%; }
+  .month-comparison__metric button { flex: 1; }
+  .month-comparison__controls { flex-direction: column; }
+  .month-comparison__controls .field { flex: none; width: 100%; }
+  .month-comparison__summary { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .month-comparison__summary > div { padding: 9px 12px; }
+  .month-comparison__summary strong { font-size: 18px; }
+  .month-comparison__note { text-align: left; }
   .charts-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .panel, .map-wrap, .chip { transition: none; }
+  .panel, .map-wrap, .chip, .month-comparison__chevron { transition: none; }
 }
 
 // ---------- Экран входа ----------

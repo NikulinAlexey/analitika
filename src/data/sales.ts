@@ -67,6 +67,8 @@ export async function loadSales(pin: string, url = 'data/sales.enc.json'): Promi
   return file.records;
 }
 
+export const networkLabel = (record: SaleRecord): string => record.n === 'Others' ? record.pt : record.n;
+
 export function groupSum(
   records: SaleRecord[],
   key: (r: SaleRecord) => string,

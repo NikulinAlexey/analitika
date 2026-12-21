@@ -133,13 +133,16 @@ export function readSalesFiles(directory = RAW_DIR) {
 
 export function selectTakenRecords(parsed) {
   const personalAgents = new Set();
+  const personalPeriods = new Set();
   for (const file of parsed) {
-    if (file.agents.size === 1) for (const agent of file.agents) personalAgents.add(agent);
+    if (file.agents.size !== 1) continue;
+    for (const agent of file.agents) personalAgents.add(agent);
+    for (const record of file.records) personalPeriods.add(`${record.a}|${record.m}`);
   }
   const taken = [];
   for (const file of parsed) {
     for (const record of file.records) {
-      if (file.agents.size === 1 || !personalAgents.has(record.a)) taken.push(record);
+      if (file.agents.size === 1 || !personalPeriods.has(`${record.a}|${record.m}`)) taken.push(record);
     }
   }
   return { personalAgents, taken };
