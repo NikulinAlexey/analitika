@@ -1,6 +1,8 @@
 import type { RegionDefinition, RegionManifest } from '../types';
 import type { SaleRecord } from '../types/sales';
 
+export const ALL_REGIONS = 'all';
+
 const normalize = (value: string | null) => (value ?? '').trim().toLowerCase().replaceAll('ё', 'е');
 
 export async function loadRegionManifest(): Promise<RegionManifest> {

@@ -32,6 +32,7 @@ type Metric = 'sales' | 'quantity';
 interface Props {
   records: SaleRecord[];
   periods: string[];
+  allRegions: boolean;
 }
 
 interface ComparisonRow {
@@ -57,15 +58,16 @@ function CategoryAxisTick({ x = 0, y = 0, payload }: AxisTickProps) {
   );
 }
 
-function categoryLabel(record: SaleRecord, dimension: Dimension): string | null {
+function categoryLabel(record: SaleRecord, dimension: Dimension, allRegions: boolean): string | null {
   if (dimension === 'product') return record.p;
   if (dimension === 'network') return networkLabel(record);
   if (dimension === 'agent') return record.a;
   if (dimension === 'subject') return record.sub;
+  if (allRegions && record.dst) return `${record.dst} (${record.sub})`;
   return record.dst;
 }
 
-function MonthComparisonContent({ records, periods }: Props) {
+function MonthComparisonContent({ records, periods, allRegions }: Props) {
   const isMobile = useIsMobile();
   const [firstMonth, setFirstMonth] = useState(periods[periods.length - 2]);
   const [secondMonth, setSecondMonth] = useState(periods[periods.length - 1]);
@@ -86,7 +88,7 @@ function MonthComparisonContent({ records, periods }: Props) {
       const value = metric === 'sales' ? record.s : record.q;
       if (record.m === firstMonth) first += value;
       else second += value;
-      const label = categoryLabel(record, dimension);
+      const label = categoryLabel(record, dimension, allRegions);
       if (!label) continue;
       const current = categories.get(label) ?? { label, first: 0, second: 0 };
       if (record.m === firstMonth) current.first += value;
@@ -97,7 +99,7 @@ function MonthComparisonContent({ records, periods }: Props) {
       .sort((a, b) => (b.first + b.second) - (a.first + a.second) || a.label.localeCompare(b.label, 'ru'))
       .slice(0, 8);
     return { rows: sortedRows, firstTotal: first, secondTotal: second, hasRecords: hasSelectedRecords };
-  }, [records, firstMonth, secondMonth, dimension, metric]);
+  }, [records, firstMonth, secondMonth, dimension, metric, allRegions]);
 
   const chartConfig = useMemo(() => ({
     first: { label: periodLabel(firstMonth), color: '#173f4d' },

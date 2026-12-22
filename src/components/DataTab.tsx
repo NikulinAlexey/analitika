@@ -70,9 +70,14 @@ interface Props {
   records: SaleRecord[];
   month: string;
   regionName: string;
+  allRegions: boolean;
 }
 
-export default function DataTab({ records, month, regionName }: Props) {
+const districtLabel = (record: SaleRecord, allRegions: boolean) => allRegions
+  ? `${record.dst} (${record.sub})`
+  : record.dst ?? '';
+
+export default function DataTab({ records, month, regionName, allRegions }: Props) {
   const [fAgent, setFAgent] = useState('all');
   const [fSub, setFSub] = useState('all');
   const [fCh, setFCh] = useState('all');
@@ -120,15 +125,15 @@ export default function DataTab({ records, month, regionName }: Props) {
   const byNetwork = useMemo(() => groupSum(filtered, networkLabel, (r) => r.s), [filtered]);
   const bySubject = useMemo(() => groupSum(filtered, (r) => r.sub, (r) => r.s), [filtered]);
   const byDistrict = useMemo(
-    () => groupSum(filtered.filter((r) => r.dst), (r) => r.dst ?? '', (r) => r.s),
-    [filtered],
+    () => groupSum(filtered.filter((r) => r.dst), (r) => districtLabel(r, allRegions), (r) => r.s),
+    [filtered, allRegions],
   );
   const byProductQty = useMemo(() => groupSum(filtered, (r) => r.p, (r) => r.q), [filtered]);
   const byNetworkQty = useMemo(() => groupSum(filtered, networkLabel, (r) => r.q), [filtered]);
   const bySubjectQty = useMemo(() => groupSum(filtered, (r) => r.sub, (r) => r.q), [filtered]);
   const byDistrictQty = useMemo(
-    () => groupSum(filtered.filter((r) => r.dst), (r) => r.dst ?? '', (r) => r.q),
-    [filtered],
+    () => groupSum(filtered.filter((r) => r.dst), (r) => districtLabel(r, allRegions), (r) => r.q),
+    [filtered, allRegions],
   );
 
   return (
@@ -152,7 +157,7 @@ export default function DataTab({ records, month, regionName }: Props) {
       </div>
 
       <Suspense fallback={<div className="month-comparison month-comparison__empty">Загрузка сравнения…</div>}>
-        <MonthComparison records={filteredByDimensions} periods={periods} />
+        <MonthComparison records={filteredByDimensions} periods={periods} allRegions={allRegions} />
       </Suspense>
 
       <div className="charts-grid">

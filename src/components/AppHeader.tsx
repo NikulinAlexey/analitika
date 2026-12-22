@@ -2,6 +2,7 @@ import { CalendarDays, LogOut, Menu } from 'lucide-react';
 import type { Period } from '../types/sales';
 import type { RegionDefinition } from '../types';
 import { periodLabel, periodShortLabel } from '../data/periods';
+import { ALL_REGIONS } from '../data/regions';
 import { useIsMobile } from '../hooks/use-mobile';
 import {
   DropdownMenu,
@@ -74,6 +75,7 @@ export default function AppHeader({
             className="field__select"
             aria-label="Выбрать регион"
           >
+            {tab === 'data' && <option value={ALL_REGIONS}>Все регионы</option>}
             {regions.map((region) => (
               <option key={region.slug} value={region.slug}>{region.name}</option>
             ))}

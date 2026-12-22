@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { DistrictsData, DistrictStats, Facility, RegionDefinition, RegionMeta } from '../types';
 import type { Period, SaleRecord } from '../types/sales';
 import { loadSales } from '../data/sales';
-import { enabledRegions, filterSalesByRegion, loadRegionManifest, regionFileUrl } from '../data/regions';
+import { ALL_REGIONS, enabledRegions, filterSalesByRegion, loadRegionManifest, regionFileUrl } from '../data/regions';
 import { groupFacilitiesByDistrict, normalizeFacilities } from '../data/facilities';
 import { listPeriods, periodLabel } from '../data/periods';
 import MapView2Gis from '../components/MapView2Gis';
@@ -25,6 +25,7 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
   const [tab, setTab] = useState<'map' | 'data'>('data');
   const [regions, setRegions] = useState<RegionDefinition[]>([]);
   const [regionSlug, setRegionSlug] = useState('spb');
+  const lastRegionSlugRef = useRef('spb');
   const [regionMeta, setRegionMeta] = useState<RegionMeta | null>(null);
   const [mapData, setMapData] = useState<DistrictsData | null>(null);
   const [objects, setObjects] = useState<Facility[]>([]);
@@ -46,7 +47,7 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
         if (!active) return;
         const available = enabledRegions(manifest);
         setRegions(available);
-        setRegionSlug((current) => available.some((region) => region.slug === current) ? current : available[0]?.slug ?? current);
+        setRegionSlug((current) => current === ALL_REGIONS || available.some((region) => region.slug === current) ? current : available[0]?.slug ?? current);
         setSales(salesValue);
       })
       .catch((error: unknown) => {
@@ -55,7 +56,8 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
     return () => { active = false; };
   }, [pin]);
 
-  const region = regions.find((candidate) => candidate.slug === regionSlug) ?? null;
+  const isAllRegions = regionSlug === ALL_REGIONS;
+  const region = isAllRegions ? null : regions.find((candidate) => candidate.slug === regionSlug) ?? null;
 
   useEffect(() => {
     if (!region) return;
@@ -77,7 +79,10 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
     return () => { active = false; };
   }, [region]);
 
-  const regionSales = useMemo(() => filterSalesByRegion(sales, region), [sales, region]);
+  const regionSales = useMemo(
+    () => isAllRegions ? sales : filterSalesByRegion(sales, region),
+    [sales, region, isAllRegions],
+  );
   const months = useMemo(() => listPeriods(regionSales), [regionSales]);
   const byMonth = useMemo(
     () => (month === 'all' ? regionSales : regionSales.filter((record) => record.m === month)),
@@ -144,6 +149,7 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
 
   const handleRegionChange = (slug: string) => {
     if (slug === regionSlug) return;
+    if (slug !== ALL_REGIONS) lastRegionSlugRef.current = slug;
     setSelectedDistrict(null);
     setSelectedObjectId(null);
     setLoadError(null);
@@ -151,6 +157,16 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
     setObjects([]);
     setRegionMeta(null);
     setRegionSlug(slug);
+  };
+
+  const handleTabChange = (nextTab: 'map' | 'data') => {
+    if (nextTab === 'map' && regionSlug === ALL_REGIONS) {
+      const fallback = regions.some((candidate) => candidate.slug === lastRegionSlugRef.current)
+        ? lastRegionSlugRef.current
+        : regions[0]?.slug;
+      if (fallback) handleRegionChange(fallback);
+    }
+    setTab(nextTab);
   };
 
   const handleDistrictSelect = (name: string) => {
@@ -195,7 +211,7 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
         regionSlug={regionSlug}
         onRegionChange={handleRegionChange}
         tab={tab}
-        onTabChange={setTab}
+        onTabChange={handleTabChange}
         period={month}
         periods={months}
         onPeriodChange={setMonth}
@@ -214,7 +230,13 @@ export default function Home({ pin, onLogout }: { pin: string; onLogout: () => v
       )}
 
       {tab === 'data' ? (
-        <DataTab key={regionSlug} records={regionSales} month={month} regionName={region?.shortName ?? regionSlug} />
+        <DataTab
+          key={regionSlug}
+          records={regionSales}
+          month={month}
+          regionName={isAllRegions ? 'Все регионы' : region?.shortName ?? regionSlug}
+          allRegions={isAllRegions}
+        />
       ) : (
         <main className="layout">
           <section className={`map-wrap ${panelOpen ? 'is-narrow' : ''}`}>
