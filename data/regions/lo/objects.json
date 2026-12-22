@@ -1,0 +1,666 @@
+[
+  {
+    "name": "Невис",
+    "type": "pharmacy",
+    "district": "Гатчинский район",
+    "lon": 30.051497,
+    "lat": 59.589831,
+    "region": "lo"
+  },
+  {
+    "name": "Ригла",
+    "type": "pharmacy",
+    "district": "Гатчинский район",
+    "lon": 30.143719,
+    "lat": 59.631158,
+    "region": "lo"
+  },
+  {
+    "name": "Первая помощь",
+    "type": "pharmacy",
+    "district": "Гатчинский район",
+    "lon": 30.048949,
+    "lat": 59.547156,
+    "region": "lo"
+  },
+  {
+    "name": "Невис",
+    "type": "pharmacy",
+    "district": "Гатчинский район",
+    "lon": 30.186492,
+    "lat": 59.609873,
+    "region": "lo"
+  },
+  {
+    "name": "Детская поликлиника №23",
+    "type": "clinic",
+    "district": "Гатчинский район",
+    "lon": 30.064408,
+    "lat": 59.587443,
+    "region": "lo"
+  },
+  {
+    "name": "Невис",
+    "type": "pharmacy",
+    "district": "Выборгский район",
+    "lon": 28.918193,
+    "lat": 60.569815,
+    "region": "lo"
+  },
+  {
+    "name": "Апрель",
+    "type": "pharmacy",
+    "district": "Выборгский район",
+    "lon": 29.024817,
+    "lat": 60.695503,
+    "region": "lo"
+  },
+  {
+    "name": "Аптека 36,6",
+    "type": "pharmacy",
+    "district": "Выборгский район",
+    "lon": 29.013332,
+    "lat": 60.644491,
+    "region": "lo"
+  },
+  {
+    "name": "Городская поликлиника №7",
+    "type": "clinic",
+    "district": "Выборгский район",
+    "lon": 28.955446,
+    "lat": 60.71511,
+    "region": "lo"
+  },
+  {
+    "name": "Городская поликлиника №106",
+    "type": "clinic",
+    "district": "Выборгский район",
+    "lon": 28.921762,
+    "lat": 60.648514,
+    "region": "lo"
+  },
+  {
+    "name": "Апрель",
+    "type": "pharmacy",
+    "district": "Всеволожский район",
+    "lon": 30.586856,
+    "lat": 60.031311,
+    "region": "lo"
+  },
+  {
+    "name": "Ригла",
+    "type": "pharmacy",
+    "district": "Всеволожский район",
+    "lon": 30.738905,
+    "lat": 59.951321,
+    "region": "lo"
+  },
+  {
+    "name": "Поликлиника №49",
+    "type": "clinic",
+    "district": "Всеволожский район",
+    "lon": 30.641093,
+    "lat": 60.00969,
+    "region": "lo"
+  },
+  {
+    "name": "Невис",
+    "type": "pharmacy",
+    "district": "Ломоносовский район",
+    "lon": 29.612353,
+    "lat": 59.770841,
+    "region": "lo"
+  },
+  {
+    "name": "Первая помощь",
+    "type": "pharmacy",
+    "district": "Ломоносовский район",
+    "lon": 29.622593,
+    "lat": 59.807636,
+    "region": "lo"
+  },
+  {
+    "name": "Апрель",
+    "type": "pharmacy",
+    "district": "Ломоносовский район",
+    "lon": 29.553176,
+    "lat": 59.859359,
+    "region": "lo"
+  },
+  {
+    "name": "Аптека 36,6",
+    "type": "pharmacy",
+    "district": "Ломоносовский район",
+    "lon": 29.583533,
+    "lat": 59.884087,
+    "region": "lo"
+  },
+  {
+    "name": "Невис",
+    "type": "pharmacy",
+    "district": "Ломоносовский район",
+    "lon": 29.515875,
+    "lat": 59.811859,
+    "region": "lo"
+  },
+  {
+    "name": "Городская поликлиника №88",
+    "type": "clinic",
+    "district": "Ломоносовский район",
+    "lon": 29.552016,
+    "lat": 59.80762,
+    "region": "lo"
+  },
+  {
+    "name": "Поликлиника №76",
+    "type": "clinic",
+    "district": "Ломоносовский район",
+    "lon": 29.629013,
+    "lat": 59.92806,
+    "region": "lo"
+  },
+  {
+    "name": "Ригла",
+    "type": "pharmacy",
+    "district": "Тосненский район",
+    "lon": 30.958021,
+    "lat": 59.576574,
+    "region": "lo"
+  },
+  {
+    "name": "Апрель",
+    "type": "pharmacy",
+    "district": "Тосненский район",
+    "lon": 30.872854,
+    "lat": 59.489866,
+    "region": "lo"
+  },
+  {
+    "name": "Невис",
+    "type": "pharmacy",
+    "district": "Тосненский район",
+    "lon": 30.939048,
+    "lat": 59.544366,
+    "region": "lo"
+  },
+  {
+    "name": "Фармакор",
+    "type": "pharmacy",
+    "district": "Тосненский район",
+    "lon": 31.029682,
+    "lat": 59.550085,
+    "region": "lo"
+  },
+  {
+    "name": "Диасфарм",
+    "type": "pharmacy",
+    "district": "Тосненский район",
+    "lon": 30.87448,
+    "lat": 59.467175,
+    "region": "lo"
+  },
+  {
+    "name": "Поликлиника №33",
+    "type": "clinic",
+    "district": "Тосненский район",
+    "lon": 30.864656,
+    "lat": 59.501206,
+    "region": "lo"
+  },
+  {
+    "name": "Поликлиника №108",
+    "type": "clinic",
+    "district": "Тосненский район",
+    "lon": 31.014893,
+    "lat": 59.565682,
+    "region": "lo"
+  },
+  {
+    "name": "Невис",
+    "type": "pharmacy",
+    "district": "Кировский район",
+    "lon": 31.113724,
+    "lat": 59.94736,
+    "region": "lo"
+  },
+  {
+    "name": "Диасфарм",
+    "type": "pharmacy",
+    "district": "Кировский район",
+    "lon": 31.103413,
+    "lat": 59.889601,
+    "region": "lo"
+  },
+  {
+    "name": "Поликлиника №56",
+    "type": "clinic",
+    "district": "Кировский район",
+    "lon": 31.124261,
+    "lat": 59.898511,
+    "region": "lo"
+  },
+  {
+    "name": "Диасфарм",
+    "type": "pharmacy",
+    "district": "Кингисеппский район",
+    "lon": 28.572633,
+    "lat": 59.269996,
+    "region": "lo"
+  },
+  {
+    "name": "Апрель",
+    "type": "pharmacy",
+    "district": "Кингисеппский район",
+    "lon": 28.569365,
+    "lat": 59.334861,
+    "region": "lo"
+  },
+  {
+    "name": "Поликлиника №5",
+    "type": "clinic",
+    "district": "Кингисеппский район",
+    "lon": 28.591869,
+    "lat": 59.266613,
+    "region": "lo"
+  },
+  {
+    "name": "Детская поликлиника №15",
+    "type": "clinic",
+    "district": "Кингисеппский район",
+    "lon": 28.684633,
+    "lat": 59.282752,
+    "region": "lo"
+  },
+  {
+    "name": "Диасфарм",
+    "type": "pharmacy",
+    "district": "Волховский район",
+    "lon": 32.284385,
+    "lat": 59.993765,
+    "region": "lo"
+  },
+  {
+    "name": "Диасфарм",
+    "type": "pharmacy",
+    "district": "Волховский район",
+    "lon": 32.322574,
+    "lat": 60.096798,
+    "region": "lo"
+  },
+  {
+    "name": "Поликлиника №17",
+    "type": "clinic",
+    "district": "Волховский район",
+    "lon": 32.376981,
+    "lat": 60.038861,
+    "region": "lo"
+  },
+  {
+    "name": "Поликлиника №63",
+    "type": "clinic",
+    "district": "Волховский район",
+    "lon": 32.231857,
+    "lat": 60.135166,
+    "region": "lo"
+  },
+  {
+    "name": "Апрель",
+    "type": "pharmacy",
+    "district": "Приозерский район",
+    "lon": 30.565935,
+    "lat": 60.912461,
+    "region": "lo"
+  },
+  {
+    "name": "Ригла",
+    "type": "pharmacy",
+    "district": "Приозерский район",
+    "lon": 30.550446,
+    "lat": 61.061453,
+    "region": "lo"
+  },
+  {
+    "name": "Диасфарм",
+    "type": "pharmacy",
+    "district": "Приозерский район",
+    "lon": 30.680471,
+    "lat": 61.026588,
+    "region": "lo"
+  },
+  {
+    "name": "Поликлиника №38",
+    "type": "clinic",
+    "district": "Приозерский район",
+    "lon": 30.601597,
+    "lat": 60.959216,
+    "region": "lo"
+  },
+  {
+    "name": "Детская поликлиника №61",
+    "type": "clinic",
+    "district": "Приозерский район",
+    "lon": 30.553872,
+    "lat": 61.009228,
+    "region": "lo"
+  },
+  {
+    "name": "Первая помощь",
+    "type": "pharmacy",
+    "district": "Лужский район",
+    "lon": 29.925936,
+    "lat": 58.801483,
+    "region": "lo"
+  },
+  {
+    "name": "Ригла",
+    "type": "pharmacy",
+    "district": "Лужский район",
+    "lon": 29.809725,
+    "lat": 58.852201,
+    "region": "lo"
+  },
+  {
+    "name": "Озерки-фарма",
+    "type": "pharmacy",
+    "district": "Лужский район",
+    "lon": 29.928165,
+    "lat": 58.801393,
+    "region": "lo"
+  },
+  {
+    "name": "Невис",
+    "type": "pharmacy",
+    "district": "Лужский район",
+    "lon": 29.890689,
+    "lat": 58.860746,
+    "region": "lo"
+  },
+  {
+    "name": "Апрель",
+    "type": "pharmacy",
+    "district": "Лужский район",
+    "lon": 29.840379,
+    "lat": 58.797181,
+    "region": "lo"
+  },
+  {
+    "name": "Детская поликлиника №120",
+    "type": "clinic",
+    "district": "Лужский район",
+    "lon": 29.81792,
+    "lat": 58.743957,
+    "region": "lo"
+  },
+  {
+    "name": "Поликлиника №31",
+    "type": "clinic",
+    "district": "Лужский район",
+    "lon": 29.862924,
+    "lat": 58.752041,
+    "region": "lo"
+  },
+  {
+    "name": "Аптека 36,6",
+    "type": "pharmacy",
+    "district": "Бокситогорский район",
+    "lon": 33.817272,
+    "lat": 59.445136,
+    "region": "lo"
+  },
+  {
+    "name": "Фармакор",
+    "type": "pharmacy",
+    "district": "Бокситогорский район",
+    "lon": 33.937915,
+    "lat": 59.502631,
+    "region": "lo"
+  },
+  {
+    "name": "Диасфарм",
+    "type": "pharmacy",
+    "district": "Бокситогорский район",
+    "lon": 33.933668,
+    "lat": 59.382724,
+    "region": "lo"
+  },
+  {
+    "name": "Ригла",
+    "type": "pharmacy",
+    "district": "Бокситогорский район",
+    "lon": 33.917354,
+    "lat": 59.439255,
+    "region": "lo"
+  },
+  {
+    "name": "Диасфарм",
+    "type": "pharmacy",
+    "district": "Бокситогорский район",
+    "lon": 33.762763,
+    "lat": 59.385948,
+    "region": "lo"
+  },
+  {
+    "name": "Детская поликлиника №101",
+    "type": "clinic",
+    "district": "Бокситогорский район",
+    "lon": 33.934457,
+    "lat": 59.420941,
+    "region": "lo"
+  },
+  {
+    "name": "Ригла",
+    "type": "pharmacy",
+    "district": "Подпорожский район",
+    "lon": 34.213318,
+    "lat": 60.963421,
+    "region": "lo"
+  },
+  {
+    "name": "Фармакор",
+    "type": "pharmacy",
+    "district": "Подпорожский район",
+    "lon": 34.231745,
+    "lat": 60.922824,
+    "region": "lo"
+  },
+  {
+    "name": "Аптека 36,6",
+    "type": "pharmacy",
+    "district": "Подпорожский район",
+    "lon": 34.171143,
+    "lat": 60.852259,
+    "region": "lo"
+  },
+  {
+    "name": "Первая помощь",
+    "type": "pharmacy",
+    "district": "Подпорожский район",
+    "lon": 34.194418,
+    "lat": 60.888115,
+    "region": "lo"
+  },
+  {
+    "name": "Ригла",
+    "type": "pharmacy",
+    "district": "Подпорожский район",
+    "lon": 34.139862,
+    "lat": 60.93492,
+    "region": "lo"
+  },
+  {
+    "name": "Детская поликлиника №102",
+    "type": "clinic",
+    "district": "Подпорожский район",
+    "lon": 34.070101,
+    "lat": 60.874523,
+    "region": "lo"
+  },
+  {
+    "name": "Апрель",
+    "type": "pharmacy",
+    "district": "Тихвинский район",
+    "lon": 33.453956,
+    "lat": 59.884169,
+    "region": "lo"
+  },
+  {
+    "name": "Апрель",
+    "type": "pharmacy",
+    "district": "Тихвинский район",
+    "lon": 33.441512,
+    "lat": 59.919709,
+    "region": "lo"
+  },
+  {
+    "name": "Первая помощь",
+    "type": "pharmacy",
+    "district": "Тихвинский район",
+    "lon": 33.49958,
+    "lat": 59.914968,
+    "region": "lo"
+  },
+  {
+    "name": "Диасфарм",
+    "type": "pharmacy",
+    "district": "Тихвинский район",
+    "lon": 33.524823,
+    "lat": 59.892723,
+    "region": "lo"
+  },
+  {
+    "name": "Диасфарм",
+    "type": "pharmacy",
+    "district": "Тихвинский район",
+    "lon": 33.572218,
+    "lat": 59.93197,
+    "region": "lo"
+  },
+  {
+    "name": "Детская поликлиника №45",
+    "type": "clinic",
+    "district": "Тихвинский район",
+    "lon": 33.587777,
+    "lat": 59.863848,
+    "region": "lo"
+  },
+  {
+    "name": "Невис",
+    "type": "pharmacy",
+    "district": "Сланцевский район",
+    "lon": 28.09223,
+    "lat": 59.064382,
+    "region": "lo"
+  },
+  {
+    "name": "Диасфарм",
+    "type": "pharmacy",
+    "district": "Сланцевский район",
+    "lon": 28.029198,
+    "lat": 59.078646,
+    "region": "lo"
+  },
+  {
+    "name": "Невис",
+    "type": "pharmacy",
+    "district": "Сланцевский район",
+    "lon": 28.188685,
+    "lat": 59.063142,
+    "region": "lo"
+  },
+  {
+    "name": "Невис",
+    "type": "pharmacy",
+    "district": "Сланцевский район",
+    "lon": 28.011458,
+    "lat": 59.165712,
+    "region": "lo"
+  },
+  {
+    "name": "Диасфарм",
+    "type": "pharmacy",
+    "district": "Сланцевский район",
+    "lon": 28.159911,
+    "lat": 59.172528,
+    "region": "lo"
+  },
+  {
+    "name": "Городская поликлиника №82",
+    "type": "clinic",
+    "district": "Сланцевский район",
+    "lon": 28.044224,
+    "lat": 59.055113,
+    "region": "lo"
+  },
+  {
+    "name": "Поликлиника №99",
+    "type": "clinic",
+    "district": "Сланцевский район",
+    "lon": 28.128653,
+    "lat": 59.160901,
+    "region": "lo"
+  },
+  {
+    "name": "Аптека 36,6",
+    "type": "pharmacy",
+    "district": "Киришский район",
+    "lon": 32.065608,
+    "lat": 59.389348,
+    "region": "lo"
+  },
+  {
+    "name": "Апрель",
+    "type": "pharmacy",
+    "district": "Киришский район",
+    "lon": 32.026224,
+    "lat": 59.36312,
+    "region": "lo"
+  },
+  {
+    "name": "Городская поликлиника №17",
+    "type": "clinic",
+    "district": "Киришский район",
+    "lon": 32.151572,
+    "lat": 59.467763,
+    "region": "lo"
+  },
+  {
+    "name": "Невис",
+    "type": "pharmacy",
+    "district": "Волосовский район",
+    "lon": 29.509485,
+    "lat": 59.406255,
+    "region": "lo"
+  },
+  {
+    "name": "Невис",
+    "type": "pharmacy",
+    "district": "Волосовский район",
+    "lon": 29.494381,
+    "lat": 59.420969,
+    "region": "lo"
+  },
+  {
+    "name": "Диасфарм",
+    "type": "pharmacy",
+    "district": "Волосовский район",
+    "lon": 29.533321,
+    "lat": 59.385336,
+    "region": "lo"
+  },
+  {
+    "name": "Фармакор",
+    "type": "pharmacy",
+    "district": "Волосовский район",
+    "lon": 29.534109,
+    "lat": 59.504826,
+    "region": "lo"
+  },
+  {
+    "name": "Детская поликлиника №2",
+    "type": "clinic",
+    "district": "Волосовский район",
+    "lon": 29.407603,
+    "lat": 59.382246,
+    "region": "lo"
+  }
+]

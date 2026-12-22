@@ -1,0 +1,13 @@
+{
+  "status": "legacy",
+  "updatedAt": null,
+  "districtsUpdatedAt": "2026-12-08T08:13:02.539Z",
+  "districts": 16,
+  "facilities": {
+    "total": 83,
+    "pharmacy": 59,
+    "clinic": 24
+  },
+  "lastImport": null,
+  "slug": "lo"
+}
